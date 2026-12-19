@@ -1,0 +1,17 @@
+build/
+dist/
+bin/
+obj/
+.vs/
+*.user
+*.log
+*.json
+.env*
+*.pfx
+*.key
+*.zip
+*.exe
+*.pdb
+*.dll
+*.tmp
+diagnostics/
