@@ -9,7 +9,8 @@ using Microsoft.Win32.SafeHandles;
 
 sealed class Endpoint {
     public string Path, Id;
-    public bool Usb;
+    public bool Usb,Ble=false;
+    public bool Supported {get{return Ble||Allowed;}}
     public ushort Page, Usage, Input, Output;
     public bool Allowed {
         get {return Match(Path,Usb) && Page==0xff01 && Usage==16 && Input==65 && Output==65;}

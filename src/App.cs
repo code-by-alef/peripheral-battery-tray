@@ -41,16 +41,16 @@ partial class Tray : Form {
     }
     string NameOf(Device d){
         string name;
-        return O.Names.TryGetValue(d.Port.Id,out name)?name:"YJX · "+d.Port.Id.Substring(0,4);
+        return O.Names.TryGetValue(d.Port.Id,out name)?name:(d.Port.Ble?"BLE · ":"YJX · ")+d.Port.Id.Substring(0,4);
     }
     string Detail(Device d){
         var now=DateTime.UtcNow;
         bool live=d.Live(now,O)&&!engine.Paused;
         string quality=d.Quality(now,O);
         string state=engine.Paused?L("Pausado","Paused"):!d.Present?L("Ausente","Absent"):d.Blocked?L("RF suspenso","RF held"):
-            live?(d.Last.Charging?L("Carregando","Charging"):d.Port.Usb?L("Cabo • carga incerta","USB • charge unknown"):L("Em uso","On battery")):
+            live?(d.Port.Ble?L("Carga desconhecida","Charge unknown"):d.Last.Charging?L("Carregando","Charging"):d.Port.Usb?L("Cabo • carga incerta","USB • charge unknown"):L("Em uso","On battery")):
             d.Error=="USB 100% ?"?d.Error:quality=="Unsupported"?L("Sem suporte","Unsupported"):L("Sem leitura atual","No fresh data");
-        return (d.Port.Usb?"USB-C":"2.4 GHz")+" · "+state+(d.Last==null?"":" · "+(int)Math.Max(0,(now-d.Success).TotalSeconds)+"s");
+        return (d.Port.Ble?"BLE":d.Port.Usb?"USB-C":"2.4 GHz")+" · "+state+(d.Last==null?"":" · "+(int)Math.Max(0,(now-d.Success).TotalSeconds)+"s");
     }
     string Level(Device d){
         return d==null||d.Quality(DateTime.UtcNow,O)=="Unavailable"||d.Last==null?"?":d.Last.Percent+"%";
@@ -83,7 +83,16 @@ partial class Tray : Form {
         tray.ShowBalloonTip(6000,name+" · "+percent+"%",L("Conecte o carregador","Connect the charger"),critical?ToolTipIcon.Error:ToolTipIcon.Warning);
         if(O.Sound)System.Media.SystemSounds.Exclamation.Play();
     }
+    DateTime bleDue;
+    bool scanningBle;
+    async void ScanBle(){
+        scanningBle=true;
+        try{engine.Bluetooth=await System.Threading.Tasks.Task.Run(()=>Providers.Services());}
+        catch{engine.Bluetooth.Clear();Log("BLE unavailable");}
+        finally{scanningBle=false;bleDue=DateTime.UtcNow.AddSeconds(60);}
+    }
     void Pulse(){
+        if(O.Bluetooth&&!engine.Paused&&!scanningBle&&DateTime.UtcNow>=bleDue)ScanBle();
         if(DateTime.UtcNow>=rescan){rescan=DateTime.MaxValue;engine.Refresh(true);}
         engine.Tick();PaintTray();if(Visible)Render();
     }
@@ -100,7 +109,7 @@ partial class Tray : Form {
         Application.ExitThread();
     }
     Tray(){
-        Directory.CreateDirectory(Root);engine.Opt=Options.Read(Settings);engine.Log=Log;
+        Directory.CreateDirectory(Root);engine.Transport=new Providers();engine.Opt=Options.Read(Settings);engine.Log=Log;
         ShowInTaskbar=false;Text=Title;
         Setup();
         var h=Handle;
