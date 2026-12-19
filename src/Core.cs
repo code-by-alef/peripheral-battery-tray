@@ -122,6 +122,7 @@ sealed class Engine {
                     if(here!=d.Present||block!=d.Blocked){
                         d.ReturningToRadio=here&&!block&&!d.Port.Usb&&!d.Port.Ble&&(d.Blocked||!d.Present&&d.Last!=null);
                         d.CheckInsertion=here&&d.Port.Usb&&!d.Present;
+                        if(d.CheckInsertion){d.Last=null;d.Success=default(DateTime);}
                         d.Present=here;d.Blocked=block;d.Invalidate();
                         Log((d.Port.Ble?"BLE":d.Port.Usb?"USB":"RF")+" present="+here+" blocked="+block);
                         Changed(d,0);

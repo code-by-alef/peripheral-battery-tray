@@ -13,3 +13,6 @@ if($LASTEXITCODE){throw 'Tests failed'}
 if($env:PBT_HARDWARE_BUILD -eq 'yes'){
  Compile HardwareSmoke @('src\*.cs','tests\PanelSmoke.cs','/main:HardwareSmoke') winexe
 }
+Compile Presentation @('src\*.cs','tests\Presentation.cs','/main:Presentation')
+& .\build\Presentation.exe
+if($LASTEXITCODE){throw 'Presentation tests failed'}

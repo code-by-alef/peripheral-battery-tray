@@ -146,6 +146,23 @@ class Tests {
         var ble=new Device{Port=new Endpoint{Ble=true},Present=true};
         ble.Apply(P(60),now,o,"");
         Check(ble.Quality(now,o)=="Live"&&ble.Charging==null,"BLE level without charge");
+        var idle=new Device{Port=a,Present=true};
+        idle.Apply(P(40),now,o,"");var original=idle.Success;
+        foreach(int delay in new[]{30,60,120,120}){
+            now=now.AddSeconds(30);
+            Check(idle.Apply(null,now,o,"Timeout")==0&&idle.Next==now.AddSeconds(delay),"finite backoff");
+        }
+        Check(idle.Success==original&&!idle.Live(now,o),"sleep does not refresh cache");
+        now=now.AddHours(2);
+        Check(idle.Quality(now,o)=="Unavailable","suspend beyond TTL");
+        idle.Invalidate();Check(idle.Next<=now,"resume priority");
+        Check(idle.Apply(P(4),now,o,"")==2&&idle.Failures==0,"wake low");
+        Check(idle.Apply(P(4),now.AddSeconds(30),o,"")==0,"wake dedupe");
+        var game=new Options{Game=true};
+        Check(game.Period==120,"game finite");
+        var lowUsb=new Device{Port=cable,Present=true};
+        lowUsb.Apply(P(4),now,o,"");lowUsb.FlagOnly(new Sample{Percent=100,Charging=true},now,o);
+        Check(lowUsb.Apply(P(4),now.AddSeconds(30),o,"")==0,"unconfirmed charge cannot rearm");
         Console.WriteLine("PASS: "+count);
     }
 }
