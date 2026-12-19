@@ -23,7 +23,23 @@ partial class Tray {
     Label status;
     Button pause;
     string layout;
-    readonly Dictionary<Device,Label[]> labels=new Dictionary<Device,Label[]>();
+    readonly Dictionary<Device,ReadingTile> tiles=new Dictionary<Device,ReadingTile>();
+    readonly ToolTip hints=new ToolTip{InitialDelay=280,ReshowDelay=100};
+    bool dark;
+    Color wash;
+    Point drag;
+    bool moving;
+    void Draggable(Control c){
+        c.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Left){moving=true;drag=PointToClient(Cursor.Position);}};
+        c.MouseMove+=(s,e)=>{if(moving&&e.Button==MouseButtons.Left)Location=new Point(Cursor.Position.X-drag.X,Cursor.Position.Y-drag.Y);};
+        c.MouseUp+=(s,e)=>moving=false;
+    }
+    GlyphButton CommandIcon(string name,string glyph,int x,Action run){
+        var b=new GlyphButton{Left=x,Top=12,Width=34,Height=34,AccessibleName=name,Cursor=Cursors.Hand,
+            Symbol=glyph,ForeColor=secondary,BackColor=bg,Hover=wash,Active=accent,TabStop=true};
+        hints.SetToolTip(b,name);b.Click+=(s,e)=>{try{run();}catch(Exception ex){MessageBox.Show(ex.Message,Title);}};
+        Controls.Add(b);return b;
+    }
     Label TextAt(Control c,string title,int x,int y,int w,int h,float size,bool bold=false){
         var l=new Label{Text=title,Left=x,Top=y,Width=w,Height=h,ForeColor=bold?ink:secondary,
             Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel),TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,UseMnemonic=false};
@@ -38,24 +54,27 @@ partial class Tray {
     void Toggle(){engine.Pause(!engine.Paused);Pulse();}
     void UpdateNow(){engine.Refresh();Pulse();}
     void Setup(){
-        bool dark=O.Theme==2||O.Theme==0&&Convert.ToInt32(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1))==0;
-        bg=dark?Color.FromArgb(20,26,33):Color.FromArgb(239,244,247);
-        card=dark?Color.FromArgb(33,42,52):Color.White;
-        ink=dark?Color.White:Color.FromArgb(21,39,55);
-        secondary=dark?Color.LightSteelBlue:Color.FromArgb(65,86,103);
-        accent=dark?Color.FromArgb(95,233,192):Color.FromArgb(0,104,90);
-        SuspendLayout();
+        dark=O.Theme==2||O.Theme==0&&Convert.ToInt32(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1))==0;
+        bg=dark?Color.FromArgb(23,21,34):Color.FromArgb(245,243,253);
+        card=dark?Color.FromArgb(39,36,55):Color.White;
+        ink=dark?Color.FromArgb(248,246,255):Color.FromArgb(36,29,56);
+        secondary=dark?Color.FromArgb(187,181,209):Color.FromArgb(90,82,113);
+        accent=dark?Color.FromArgb(192,166,255):Color.FromArgb(101,55,189);
+        wash=dark?Color.FromArgb(62,51,91):Color.FromArgb(235,228,255);
+        SuspendLayout();hints.RemoveAll();
         while(Controls.Count>0)Controls[0].Dispose();
         layout=null;AutoScaleMode=AutoScaleMode.None;
-        FormBorderStyle=FormBorderStyle.FixedToolWindow;StartPosition=FormStartPosition.Manual;
-        ClientSize=new Size(398,272);BackColor=bg;KeyPreview=true;
-        TextAt(this,L("Baterias","Batteries"),18,9,182,34,23,true);
-        status=TextAt(this,"",194,12,186,29,13);status.TextAlign=ContentAlignment.MiddleRight;
-        cards=new FlowLayoutPanel{Left=16,Top=55,Width=380,Height=146,AutoScroll=true,WrapContents=false,FlowDirection=FlowDirection.TopDown};
+        FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;
+        ClientSize=new Size(382,230);BackColor=bg;KeyPreview=true;
+        Draggable(TextAt(this,L("Baterias","Batteries"),16,10,178,36,21,true));
+        CommandIcon(L("Atualizar agora","Refresh now"),"refresh",208,UpdateNow);
+        pause=CommandIcon(PauseTitle(),"pause",248,Toggle);
+        CommandIcon(L("Preferências","Settings"),"settings",288,Preferences);
+        CommandIcon(L("Fechar painel","Hide panel"),"close",332,Hide);
+        cards=new FlowLayoutPanel{Left=14,Top=57,Width=368,Height=131,AutoScroll=true,WrapContents=false,FlowDirection=FlowDirection.TopDown};
         Controls.Add(cards);
-        ActionAt(this,L("Atualizar","Refresh"),16,217,106,UpdateNow,true);
-        pause=ActionAt(this,"",130,217,106,Toggle);
-        ActionAt(this,L("Preferências","Settings"),244,217,136,Preferences);
+        status=TextAt(this,"",18,191,346,27,13);
+        Draggable(status);
         ResumeLayout();
         var menu=new ContextMenuStrip();
         menu.Items.Add(L("Atualizar agora","Refresh now"),null,(s,e)=>UpdateNow());
@@ -65,7 +84,7 @@ partial class Tray {
         auto.Click+=(s,e)=>{try{Startup(!Startup());}catch(Exception ex){MessageBox.Show(ex.Message);}};
         menu.Items.Add(auto);menu.Opening+=(s,e)=>{auto.Checked=Startup();hold.Text=PauseTitle();};
         menu.Items.Add(L("Diagnóstico","Diagnostics"),null,(s,e)=>Diagnostics());
-        menu.Items.Add(L("Sobre","About"),null,(s,e)=>MessageBox.Show(Title+" 0.1.0 • MIT\ncode-by-alef\nYJX • Ryan Silva / AreYouLowBattery\nhttps://github.com/code-by-alef/peripheral-battery-tray",Title));
+        menu.Items.Add(L("Sobre","About"),null,(s,e)=>MessageBox.Show(Title+" 0.2.0 • MIT\ncode-by-alef\nYJX • Ryan Silva / AreYouLowBattery\nhttps://github.com/code-by-alef/peripheral-battery-tray",Title));
         menu.Items.Add(new ToolStripSeparator());menu.Items.Add(L("Sair","Exit"),null,(s,e)=>Quit());
         var old=tray.ContextMenuStrip;tray.ContextMenuStrip=menu;if(old!=null)old.Dispose();
         Render();
@@ -80,40 +99,37 @@ partial class Tray {
         Location=new Point(a.Right-Width-12,a.Bottom-Height-12);Show();Activate();
     }
     void Render(){
-        var devices=engine.All.Values.Where(d=>d.Present||!d.Port.Usb).OrderByDescending(d=>d==Primary()).ThenBy(d=>d.Port.Id).ToList();
+        var now=DateTime.UtcNow;
+        var main=Primary();
+        var devices=engine.All.Values.Where(d=>!d.Blocked&&(d.Present||!d.Port.Usb))
+            .OrderByDescending(d=>d==main).ThenBy(d=>d.Port.Id).ToList();
         string key=string.Join(",",devices.Select(d=>d.Port.Id));
         if(layout!=key){
-            layout=key;labels.Clear();
+            layout=key;tiles.Clear();
             while(cards.Controls.Count>0)cards.Controls[0].Dispose();
-            int extra=Math.Min(2,Math.Max(0,devices.Count-1))*144;
-            ClientSize=new Size(398,272+extra);cards.Height=146+extra;
-            foreach(Button b in Controls.OfType<Button>())b.Top=217+extra;
+            int extra=Math.Min(2,Math.Max(0,devices.Count-1))*131;
+            ClientSize=new Size(382,230+extra);cards.Height=131+extra;status.Top=191+extra;
+            using(var outline=Shapes.Round(0,0,Width,Height,18)){
+                var old=Region;Region=new Region(outline);if(old!=null)old.Dispose();
+            }
             if(Visible){var area=Screen.FromControl(this).WorkingArea;Top=Math.Min(Top,area.Bottom-Height-12);}
-            if(devices.Count==0)TextAt(cards,L("Nenhum dispositivo compatível.\nConecte o receptor YJX e confira o diagnóstico.","No supported device found.\nConnect a YJX receiver and check diagnostics."),0,0,350,115,15);
+            if(devices.Count==0)TextAt(cards,L("Nenhum dispositivo compatível.\nConecte o receptor e confira o diagnóstico.","No supported device found.\nConnect the receiver and check diagnostics."),0,0,350,115,15);
             foreach(var d in devices){
-                var p=new Panel{Width=362,Height=135,BackColor=card,Margin=new Padding(0,0,0,9)};
-                cards.Controls.Add(p);
-                var name=TextAt(p,NameOf(d),16,9,228,28,18,true);
-                var level=TextAt(p,"",241,3,105,52,32,true);level.TextAlign=ContentAlignment.MiddleRight;
-                var kind=TextAt(p,d.Port.Ble?"Bluetooth LE":"Mouse  /  HID",16,36,205,21,13);
-                var line=new Panel{Left=16,Top=66,Width=330,Height=6,BackColor=bg};p.Controls.Add(line);
-                var fill=new Label{BackColor=accent,Height=6};line.Controls.Add(fill);
-                labels[d]=new[]{level,fill,TextAt(p,"",16,79,334,24,14,true),TextAt(p,"",16,103,334,23,13),name,kind};
+                var tile=new ReadingTile(this,d){Width=devices.Count>3?344:354,Height=123,BackColor=bg,Margin=new Padding(0,0,0,8)};
+                cards.Controls.Add(tile);tiles[d]=tile;
             }
         }
-        status.Text=engine.Paused?L("Pausado","Paused"):engine.Problem!=""?engine.Problem:(O.Game?L("Jogo","Game"):L("Automático","Automatic"))+"  ·  "+O.Period+" s";
-        pause.Text=PauseTitle();
-        foreach(var d in devices){
-            var l=labels[d];l[0].Text=Level(d);
-            bool live=!engine.Paused&&d.Live(DateTime.UtcNow,O);
-            l[0].ForeColor=l[1].BackColor=!live?secondary:d.Last.Percent<=O.Low?Color.IndianRed:accent;
-            l[1].Width=Level(d)=="?"?0:(int)(3.3*d.Last.Percent);
-            l[2].Text=Detail(d);
-            string q=d.Quality(DateTime.UtcNow,O);
-            l[3].Text=(live?d.Port.Ble?"GATT":L("Resposta HID","HID reply"):q=="Stale"?L("Desatualizada","Stale"):L("Sem confirmação","Unconfirmed"))+
-                (d.Success==default(DateTime)?"":"  "+d.Success.ToLocalTime().ToString("HH:mm:ss"))+
-                (!d.Present||d.Blocked||engine.Paused||!d.Port.Supported?"":"   ·   "+L("Próxima ","Next ")+(d.Busy?"…":d.Next.ToLocalTime().ToString("HH:mm:ss")));
+        status.Text=engine.Paused?L("Monitoramento pausado","Monitoring paused"):engine.Problem!=""?engine.Problem:
+            (O.Game?L("Modo jogo","Game mode"):L("Automático","Automatic"))+"  ·  "+O.Period+" s";
+        if(!engine.Paused&&main!=null&&main.Present&&main.Port.Supported&&engine.Problem==""){
+            int left=Math.Max(0,(int)Math.Ceiling((main.Next-now).TotalSeconds));
+            status.Text+="      "+(main.Busy?L("Consultando…","Reading…"):L("Próxima leitura em ","Next read in ")+left+" s");
         }
+        if(pause.AccessibleName!=PauseTitle()){
+            pause.AccessibleName=PauseTitle();hints.SetToolTip(pause,PauseTitle());
+            ((GlyphButton)pause).Symbol=engine.Paused?"play":"pause";pause.Invalidate();
+        }
+        foreach(var tile in tiles.Values)tile.UpdateReading(now);
     }
     Form Dialog(string title,int height){
         return new Form{Text=title,BackColor=bg,ForeColor=ink,ClientSize=new Size(406,height),StartPosition=FormStartPosition.CenterScreen,
