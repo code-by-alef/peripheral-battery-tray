@@ -13,3 +13,4 @@ Get-ChildItem dist\PeripheralBatteryTray-Setup-x64.exe,dist\PeripheralBatteryTra
   (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$_.Name
 } | Set-Content dist\SHA256SUMS.txt -Encoding ascii
 Get-Content dist\SHA256SUMS.txt
+& .\tests\icons.ps1
