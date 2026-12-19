@@ -1,7 +1,7 @@
 [Setup]
 AppId=PeripheralBatteryTray
 AppName=Peripheral Battery Tray
-AppVersion=0.1.0
+AppVersion=0.2.0
 AppPublisher=code-by-alef
 AppPublisherURL=https://github.com/code-by-alef/peripheral-battery-tray
 DefaultDirName={localappdata}\Programs\PeripheralBatteryTray
@@ -11,7 +11,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\dist
 OutputBaseFilename=PeripheralBatteryTray-Setup-x64
-VersionInfoVersion=0.1.0.0
+VersionInfoVersion=0.2.0.0
 Compression=lzma2
 WizardStyle=modern
 DisableProgramGroupPage=yes
