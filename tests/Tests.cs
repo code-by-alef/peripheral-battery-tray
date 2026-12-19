@@ -1,0 +1,89 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+
+class Fake : ITransport {
+    public int Calls;
+    public ManualResetEvent Gate=new ManualResetEvent(false);
+    public Sample Query(Endpoint e,CancellationToken c){
+        Interlocked.Increment(ref Calls);
+        if(e.Id=="A"){
+            WaitHandle.WaitAny(new WaitHandle[]{Gate,c.WaitHandle},1000);
+            c.ThrowIfCancellationRequested();
+            throw new TimeoutException("timeout");
+        }
+        return new Sample{Percent=68};
+    }
+}
+class Tests {
+    static int count;
+    static void Check(bool ok,string label){if(!ok)throw new Exception(label);count++;}
+    static Sample P(int n){return new Sample{Percent=n};}
+    static Endpoint Port(string id){return new Endpoint{Path=@"\\?\hid#vid_a8a5&pid_2255&mi_02#test"+id,Page=65281,Usage=16,Input=65,Output=65,Id=id};}
+    static void Until(Func<bool> ready){
+        var end=DateTime.Now.AddSeconds(4);
+        while(!ready()&&DateTime.Now<end){Application.DoEvents();Thread.Sleep(10);}
+        Check(ready(),"worker deadline");
+    }
+    [STAThread]static void Main(){
+        var frame=new byte[64];
+        new byte[]{170,48,165,11,10,1,1,1}.CopyTo(frame,0);
+        foreach(byte n in new byte[]{62,68,0,5,10,100}){
+            frame[8]=n;
+            Check(Sample.Parse(frame).Percent==n,"percent");
+            Check(Sample.Parse(new byte[]{0}.Concat(frame).ToArray()).Percent==n,"report");
+        }
+        Check(Sample.Parse(new byte[10])==null,"short");
+        Check(Sample.Parse(new byte[]{1}.Concat(frame).ToArray())==null,"report id");
+        frame[9]=1;Check(Sample.Parse(frame).Charging,"charging");
+        foreach(int i in new[]{0,1,2,3,4,5,6,7,8,9}){
+            byte old=frame[i];frame[i]=255;Check(Sample.Parse(frame)==null,"invalid "+i);frame[i]=old;
+        }
+        frame[1]=250;frame[2]=174;Check(Sample.Parse(frame)==null,"heartbeat");
+        var a=Port("A");Check(a.Allowed,"allow");
+        foreach(string bad in new[]{"mi_00","mi_01","mi_020"})Check(!Endpoint.Match(a.Path.Replace("mi_02",bad),false),"interface");
+        Check(!Endpoint.Match(a.Path.Replace("2255","0000"),false),"pid");
+        Check(!Endpoint.Match(a.Path.Replace("a8a5","1111"),false),"vid");
+        var o=new Options();var d=new Device{Port=a,Present=true};var now=DateTime.UtcNow;
+        d.Apply(P(62),now,o,"");Check(d.Live(now,o),"live");
+        Check(Engine.Contradiction(new[]{d},now),"usb spike");
+        d.Invalidate();Check(!d.Live(now,o),"cable");
+        d.Apply(null,now.AddSeconds(1),o,"timeout");Check(d.Quality(now,o)=="Cached","cache");
+        d.Apply(null,now.AddSeconds(2),o,"timeout");Check(d.Success==now&&d.Quality(now,o)=="Stale","stale");
+        Check(d.Quality(now.AddMinutes(11),o)=="Unavailable","ttl");
+        d.Apply(P(68),now.AddMinutes(1),o,"");Check(d.Failures==0&&!d.Last.Charging,"recover");
+        d.Apply(P(100),now,o,"");Check(!Engine.Contradiction(new[]{d},now),"real 100");
+        var alerts=new Alerts();
+        Check(string.Join("",new[]{11,10,9,5,4}.Select(n=>alerts.Check(P(n),o)))=="01020","bands");
+        Check(new Alerts().Check(P(4),o)==2,"start");
+        alerts=new Alerts();Check(string.Join("",new[]{10,11,10}.Select(n=>alerts.Check(P(n),o)))=="100","hysteresis");
+        Check(alerts.Check(null,o)==0,"stale");
+        alerts.Check(new Sample{Charging=true},o);alerts.Check(new Sample{Charging=true},o);
+        Check(alerts.Check(P(10),o)==1,"rearm");
+        Check(new Alerts().Check(P(15),new Options{Low=20})==1,"custom");
+        var file=Path.GetTempFileName();
+        try{
+            File.WriteAllText(file,"{");Check(Options.Read(file).Seconds==30,"broken");
+            var prefs=new Options{English=true,Seconds=15};prefs.Save(file);
+            Check(Options.Read(file).English&&Options.Read(file).Seconds==15,"persist");
+            Check(!new Options{Low=5}.Valid()&&!new Options{Seconds=0}.Valid(),"bounds");
+        }finally{File.Delete(file);}
+        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+        var fake=new Fake();var badPort=Port("X");badPort.Usage=1;
+        var engine=new Engine{Opt=o,Transport=fake,Clock=()=>now,Discover=()=>new List<Endpoint>{a,Port("B"),badPort}};
+        engine.Tick();Until(()=>engine.All.Count==3&&engine.All["B"].Last!=null);
+        Check(fake.Calls==2&&engine.All["A"].Busy,"isolation and allowlist");
+        engine.Tick();engine.Tick();Check(fake.Calls==2,"coalesce");
+        fake.Gate.Set();Until(()=>!engine.All["A"].Busy);
+        Check(engine.All["A"].Next==now.AddSeconds(30),"backoff");
+        engine.Pause(true);now=now.AddMinutes(1);engine.Tick();Check(fake.Calls==2,"pause");
+        engine.Pause(false);engine.Tick();Until(()=>fake.Calls==4&&!engine.All["B"].Busy);
+        engine.Refresh(true);engine.Tick();Until(()=>fake.Calls==6&&!engine.All["A"].Busy);
+        engine.Stop.Cancel();
+        try{fake.Query(a,engine.Stop.Token);Check(false,"cancel");}catch(OperationCanceledException){count++;}
+        Console.WriteLine("PASS: "+count);
+    }
+}

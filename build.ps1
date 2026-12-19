@@ -6,3 +6,7 @@ function Compile([string]$name,[string[]]$sources,[string]$kind='exe'){
  if($LASTEXITCODE){throw "Build failed: $name"}
 }
 Compile Probe @('src\Hid.cs','tests\Probe.cs')
+Compile PeripheralBatteryTray @('src\*.cs') winexe
+Compile Tests @('src\Hid.cs','src\Core.cs','tests\Tests.cs')
+& .\build\Tests.exe
+if($LASTEXITCODE){throw 'Tests failed'}
