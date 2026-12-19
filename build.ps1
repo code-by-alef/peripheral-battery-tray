@@ -6,11 +6,12 @@ function Compile([string]$name,[string[]]$sources,[string]$kind='exe'){
  if($LASTEXITCODE){throw "Build failed: $name"}
 }
 Compile Probe @('src\Hid.cs','tests\Probe.cs')
-Compile PeripheralBatteryTray @('src\*.cs') winexe
+Compile PeripheralBatteryTray @('src\*.cs','/win32icon:assets\PeripheralBatteryTray.ico') winexe
 Compile Tests @('src\Hid.cs','src\Core.cs','tests\Tests.cs')
 & .\build\Tests.exe
 if($LASTEXITCODE){throw 'Tests failed'}
 if($env:PBT_HARDWARE_BUILD -eq 'yes'){
+ Compile ChargeStudy @('src\Hid.cs','tests\ChargeStudy.cs')
  Compile HardwareSmoke @('src\*.cs','tests\PanelSmoke.cs','/main:HardwareSmoke') winexe
 }
 Compile Presentation @('src\*.cs','tests\Presentation.cs','/main:Presentation')

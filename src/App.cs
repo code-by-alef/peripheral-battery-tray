@@ -8,8 +8,8 @@ using Microsoft.Win32;
 using System.Threading;
 using System.Diagnostics;
 using System.Reflection;
-[assembly:AssemblyVersion("0.2.0.0")]
-[assembly:AssemblyFileVersion("0.2.0.0")]
+[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyFileVersion("0.3.0.0")]
 [assembly:AssemblyProduct("Peripheral Battery Tray")]
 [assembly:AssemblyTitle("Peripheral Battery Tray")]
 partial class Tray : Form {
@@ -51,10 +51,11 @@ partial class Tray : Form {
         string state=engine.Paused?L("Pausado","Paused"):!d.Present?L("Ausente","Absent"):d.Blocked?L("RF suspenso","RF held"):
             live?(d.Port.Ble?L("Carga desconhecida","Charge unknown"):d.Last.Charging?L("Carregando","Charging"):d.Port.Usb?L("Cabo • carga incerta","USB • charge unknown"):L("Na bateria","On battery")):
             d.Suspect&&d.IsCharging(now,O)?L("Carregando · nível incerto","Charging · level unknown"):d.Suspect?L("100% não confirmado","100% unconfirmed"):quality=="Unsupported"?L("Sem suporte","Unsupported"):L("Sem leitura atual","No fresh data");
-        return (d.Port.Ble?"BLE":d.Port.Usb?"USB-C":"2.4 GHz")+" · "+state+(d.Last==null?"":" · "+(int)Math.Max(0,(now-d.Success).TotalSeconds)+"s");
+        return (d.Port.Ble?"BLE":d.Port.Usb?"USB-C":"2.4 GHz")+" · "+state+(d.Port.Usb&&!live||d.Last==null?"":" · "+(int)Math.Max(0,(now-d.Success).TotalSeconds)+"s");
     }
     string Level(Device d){
-        return d==null||d.Quality(DateTime.UtcNow,O)=="Unavailable"||d.Last==null?"?":d.Last.Percent+"%";
+        int? n=d==null?null:d.DisplayLevel(DateTime.UtcNow,O,engine.Paused);
+        return n.HasValue?n.Value+"%":"?";
     }
     void PaintTray(){
         var d=Primary();
@@ -113,6 +114,7 @@ partial class Tray : Form {
     Tray(){
         Directory.CreateDirectory(Root);engine.Transport=new Providers();engine.Opt=Options.Read(Settings);engine.Log=Log;
         ShowInTaskbar=false;Text=Title;
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Setup();
         var h=Handle;
         Draggable(this);
@@ -121,7 +123,7 @@ partial class Tray : Form {
         PaintTray();tray.Visible=true;
         SystemEvents.PowerModeChanged+=Wake;SystemEvents.SessionSwitch+=Wake;
         ticker.Tick+=(s,e)=>Pulse();ticker.Start();
-        Log("start 0.2.0");Shown+=(s,e)=>Log("panel open");VisibleChanged+=(s,e)=>Log("visible="+Visible);
+        Log("start 0.3.0");Shown+=(s,e)=>Log("panel open");VisibleChanged+=(s,e)=>Log("visible="+Visible);
     }
     [STAThread] static void Main(string[] args){
         bool first;

@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 & .\build.ps1
 $app=Get-Item build\PeripheralBatteryTray.exe
-if($app.VersionInfo.FileVersion -ne '0.2.0.0'){throw 'Version mismatch'}
+if($app.VersionInfo.FileVersion -ne '0.3.0.0'){throw 'Version mismatch'}
 $b=[IO.File]::ReadAllBytes($app.FullName)
 if([BitConverter]::ToUInt16($b,([BitConverter]::ToInt32($b,60)+4)) -ne 0x8664){throw 'Not AMD64'}
 & $Compiler /Qp installer\tray.iss
@@ -13,3 +13,4 @@ Get-ChildItem dist\PeripheralBatteryTray-Setup-x64.exe,dist\PeripheralBatteryTra
   (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()+'  '+$_.Name
 } | Set-Content dist\SHA256SUMS.txt -Encoding ascii
 Get-Content dist\SHA256SUMS.txt
+& .\tests\icons.ps1

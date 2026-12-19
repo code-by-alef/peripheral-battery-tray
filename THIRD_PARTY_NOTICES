@@ -2,7 +2,7 @@ Independent implementation. No third-party source code embedded.
 YJX protocol research by Ryan Silva and contributors, AreYouLowBattery (MIT).
 https://github.com/ryan-mant/AreYouLowBattery/tree/48bafc2af065665c07f32f306548e0a49d9566aa
 Reviewed docs/protocol-yjx-a8a5.md, areyoulowbattery/handlers/yjx.py and profiles/mice/yjx_smailwolf_rs7.yaml.
-rs7-linux (MIT, 84433bb6ddc8331f0626eddf8ed71475c7dc2bfa) checked for availability only.
+rs7-linux (MIT, 84433bb6ddc8331f0626eddf8ed71475c7dc2bfa) protocol documentation consulted for the battery fields. No source reused.
 Installer built with Inno Setup 6.7.4, https://jrsoftware.org/isinfo.php.
 Reference license follows.
 

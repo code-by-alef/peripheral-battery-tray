@@ -84,7 +84,7 @@ partial class Tray {
         auto.Click+=(s,e)=>{try{Startup(!Startup());}catch(Exception ex){MessageBox.Show(ex.Message);}};
         menu.Items.Add(auto);menu.Opening+=(s,e)=>{auto.Checked=Startup();hold.Text=PauseTitle();};
         menu.Items.Add(L("Diagnóstico","Diagnostics"),null,(s,e)=>Diagnostics());
-        menu.Items.Add(L("Sobre","About"),null,(s,e)=>MessageBox.Show(Title+" 0.2.0 • MIT\ncode-by-alef\nYJX • Ryan Silva / AreYouLowBattery\nhttps://github.com/code-by-alef/peripheral-battery-tray",Title));
+        menu.Items.Add(L("Sobre","About"),null,(s,e)=>MessageBox.Show(Title+" 0.3.0 • MIT\ncode-by-alef\nYJX • Ryan Silva / AreYouLowBattery\nhttps://github.com/code-by-alef/peripheral-battery-tray",Title));
         menu.Items.Add(new ToolStripSeparator());menu.Items.Add(L("Sair","Exit"),null,(s,e)=>Quit());
         var old=tray.ContextMenuStrip;tray.ContextMenuStrip=menu;if(old!=null)old.Dispose();
         Render();
@@ -132,7 +132,7 @@ partial class Tray {
         foreach(var tile in tiles.Values)tile.UpdateReading(now);
     }
     Form Dialog(string title,int height){
-        return new Form{Text=title,BackColor=bg,ForeColor=ink,ClientSize=new Size(406,height),StartPosition=FormStartPosition.CenterScreen,
+        return new Form{Text=title,Icon=Icon,BackColor=bg,ForeColor=ink,ClientSize=new Size(406,height),StartPosition=FormStartPosition.CenterScreen,
             FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10)};
     }
     ComboBox Choice(Form f,string title,int y,string[] values,int selected){

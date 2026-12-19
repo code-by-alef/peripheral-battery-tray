@@ -1,4 +1,4 @@
-# Compatibility • v0.2.0 preview
+# Compatibility • v0.3.0 preview
 
 | Device | Connection and protocol | Firmware / host | Evidence and status |
 |---|---|---|---|
@@ -11,4 +11,4 @@
 
 Both RS7 endpoints used MI_02, FF01:10 and 65-byte input/output reports. The main device is selected by local interface identity. The names in the test panel were assigned by the test harness. Shared IDs do not establish commercial model.
 
-See [measurements](measurements.md), [protocol reference](https://github.com/ryan-mant/AreYouLowBattery/blob/48bafc2af065665c07f32f306548e0a49d9566aa/docs/protocol-yjx-a8a5.md) and [limitations](architecture.md).
+See [wired study](rs7-0.3.0.md), [measurements](measurements.md), [protocol reference](https://github.com/ryan-mant/AreYouLowBattery/blob/48bafc2af065665c07f32f306548e0a49d9566aa/docs/protocol-yjx-a8a5.md) and [limitations](architecture.md).

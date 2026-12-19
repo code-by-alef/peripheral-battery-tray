@@ -51,6 +51,10 @@ sealed class Device {
     public bool Recent(DateTime now){
         return Last!=null&&now>=Success&&(now-Success).TotalMinutes<10;
     }
+    public int? DisplayLevel(DateTime now,Options o,bool paused){
+        if(Port.Usb&&(paused||!Live(now,o)))return null;
+        return Recent(now)?(int?)Last.Percent:null;
+    }
     public void FlagOnly(Sample report,DateTime now,Options o){
         Suspect=true;Charging=report.Charging;FlagAt=now;
         Error="USB 100% ?";Failures=0;Next=now.AddSeconds(o.Period);
@@ -63,7 +67,7 @@ sealed class Device {
     public bool Live(DateTime now,Options o){return Present&&!Blocked&&Error==""&&Last!=null&&(now-Success).TotalSeconds<o.Period*2+3;}
     public string Quality(DateTime now,Options o){
         if(!Port.Supported)return "Unsupported";
-        if(!Recent(now))return "Unavailable";
+        if(!Recent(now)||Port.Usb&&!Live(now,o))return "Unavailable";
         if(Live(now,o))return "Live";
         return !Present||Blocked||Failures>=2||(now-Success).TotalSeconds>=2*o.Period?"Stale":"Cached";
     }
@@ -136,15 +140,9 @@ sealed class Engine {
         foreach(var d in All.Values)
             if(d.Present&&!d.Blocked&&d.Port.Supported&&!d.Busy&&Clock()>=d.Next)Read(d);
     }
-    public static bool Contradiction(IEnumerable<Device> devices,DateTime now){
-        return devices.Any(r=>!r.Port.Ble&&!r.Port.Usb&&r.Recent(now)&&r.Last.Percent<98);
-    }
-    // Never accept an isolated USB 100. Repeating a suspect report is not corroboration.
-    public bool FullPlausible(Device usb,DateTime now){
-        if(usb.Recent(now))return usb.Last.Percent>=98;
-        var receivers=All.Values.Where(r=>r.Present&&!r.Port.Ble&&!r.Port.Usb).ToList();
-        return receivers.Count==1&&All.Values.Count(p=>p.Port.Usb&&p.Present)==1&&
-            receivers[0].Recent(now)&&!Contradiction(receivers,now);
+    // An earlier percentage cannot authenticate a wired 100% report.
+    public static bool Ambiguous(Endpoint port,Sample s){
+        return port.Usb&&s!=null&&s.Percent==100;
     }
     async void Read(Device d){
         d.Busy=true;d.Attempt=Clock();
@@ -157,7 +155,7 @@ sealed class Engine {
         if(Stop.IsCancellationRequested||generation!=d.Generation)return;
         var now=Clock();
         int alert=0;
-        if(d.Port.Usb&&s!=null&&s.Percent==100&&!FullPlausible(d,now)){
+        if(Ambiguous(d.Port,s)){
             d.FlagOnly(s,now,Opt);
         }else alert=d.Apply(s,now,Opt,reason);
         if(d.CheckInsertion&&!Opt.Game)d.Next=now.AddSeconds(5);

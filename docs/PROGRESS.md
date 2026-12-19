@@ -9,3 +9,6 @@ Painel 306 s, pausa, retomada, atualização manual e saída OK. Simulações 10
 
 # 0.2.0
 Branch codex/v0.2.0-rs7. Base 48a7176. build.ps1 e package.ps1 passaram localmente. 96 verificações e testes visuais. Evidências e limites em rs7-0.2.0.md. Receptor recuperado em 2,21 s. Retomada simulada. Acompanhar tag v0.2.0 no workflow Windows x64. Antes da versão estável, validar sono real, carga completa legítima, bateria naturalmente baixa e BLE em equipamento compatível.
+
+# 0.3.0
+Branch codex/v0.3.0-rs7-icon, base 2c9b630. Ícone original em assets, gerador tools/Icon.cs, validação tests/icons.ps1. Estudo USB independente em tests/ChargeStudy.cs. Detalhes em rs7-0.3.0.md. build.ps1 e package.ps1 passaram, incluindo 101 verificações, interface e recursos de ícone. Não exibir o valor anterior em USB. Verificar a tag v0.3.0 e a execução Windows x64 para distribuição. Permanece pendente uma fonte independente de carga real.

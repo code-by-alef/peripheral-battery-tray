@@ -1,16 +1,20 @@
+<img src="assets/icon.png" alt="" width="80">
+
 # Peripheral Battery Tray
 
 Monitor de bateria para Windows 10/11 x64. Funciona offline e mostra a porcentagem na bandeja. O primeiro modelo testado foi o Smailwolf RS7 com receptor de 2,4 GHz.
 
-[Baixar prévia v0.2.0](https://github.com/code-by-alef/peripheral-battery-tray/releases/tag/v0.2.0) · [Compatibilidade](docs/compatibility.md) · [Medições](docs/measurements.md)
+[Baixar prévia v0.3.0](https://github.com/code-by-alef/peripheral-battery-tray/releases/tag/v0.3.0) · [Compatibilidade](docs/compatibility.md) · [Medições](docs/measurements.md)
 
 ![Painel do RS7 com apelido local no Windows 11](docs/panel.png)
 
-## Novidades da versão 0.2.0
+## Novidades da versão 0.3.0
 
 O painel flutuante tem quatro ícones. Da esquerda para a direita, eles atualizam a leitura, pausam ou retomam as consultas, abrem as preferências e ocultam o painel. Passe o mouse para ver os nomes. Use Tab e Espaço pelo teclado, Esc para fechar ou arraste pelo título.
 
-Mesmo se o nível informado pelo cabo for duvidoso, o raio indica que o mouse informou carregamento. A porcentagem esmaecida é a última leitura confiável com sua idade. Ela some após dez minutos. [Teste físico do RS7](docs/rs7-0.2.0.md).
+O novo ícone violeta identifica o programa no Menu Iniciar, no executável e no instalador. O número da bandeja continua dinâmico.
+
+No USB-C, a porcentagem vem da consulta atual. Quando o RS7 informa 100% durante uma carga parcial, o painel mostra ? e identifica o que o firmware enviou. O raio continua seguindo o sinal de carregamento. A porcentagem anterior não substitui a medição. [Investigação no RS7](docs/rs7-0.3.0.md).
 
 ## Instalação
 

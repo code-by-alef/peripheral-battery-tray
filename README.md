@@ -1,16 +1,18 @@
+<img src="assets/icon.png" alt="" width="80">
+
 # Peripheral Battery Tray
 
 A small, offline Windows 10/11 x64 tray app for wireless battery levels. Built for the Smailwolf RS7 on its 2.4 GHz receiver. [Português do Brasil](README.pt-BR.md)
 
-[Download the v0.2.0 preview](https://github.com/code-by-alef/peripheral-battery-tray/releases/tag/v0.2.0) · [Hardware results](docs/measurements.md) · [Compatibility](docs/compatibility.md)
+[Download the v0.3.0 preview](https://github.com/code-by-alef/peripheral-battery-tray/releases/tag/v0.3.0) · [Hardware results](docs/measurements.md) · [Compatibility](docs/compatibility.md)
 
 ![RS7 panel with a local nickname on Windows 11](docs/panel.png)
 
-## Changes in 0.2.0
+## Changes in 0.3.0
 
-The floating panel now uses a violet palette and four icon buttons. From left to right they refresh, pause or resume, open preferences and hide the panel. Hover for labels, use Tab and Space for keyboard access or Esc to hide. Drag the title to move the panel.
+The executable, Start menu shortcut and installer use the new violet mouse icon. The tray still shows a dynamic number. The floating panel has four keyboard-accessible controls for refresh, pause, preferences and hide.
 
-A USB report can confirm charging without confirming the percentage. If the firmware jumps to 100%, the panel shows a dimmed last known value with its age for up to ten minutes, then a question mark. The tray uses a question mark as soon as the level is uncertain. [Physical test](docs/rs7-0.2.0.md).
+USB-C now uses the current hardware reply only. A wired 100 can appear seconds after connecting a partly discharged mouse. The panel labels that firmware value as unconfirmed, shows ? and preserves the independent charging flag. No old USB level, receiver percentage or time estimate fills the gap. [Wired investigation](docs/rs7-0.3.0.md).
 
 ## Install and use
 

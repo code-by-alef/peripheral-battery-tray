@@ -69,12 +69,7 @@ partial class Tray {
             bool paused=ui.engine.Paused;
             charge=!paused&&d.IsCharging(now,ui.O);
             current=!paused&&d.Live(now,ui.O);
-            Device source=d;
-            if(d.Port.Usb&&!current&&!d.Recent(now)){
-                var radio=ui.engine.All.Values.Where(r=>r.Blocked&&r.Present&&r.Recent(now)).ToList();
-                if(radio.Count==1&&ui.engine.All.Values.Count(x=>x.Present&&x.Port.Usb)==1)source=radio[0];
-            }
-            percent=source.Recent(now)?source.Last.Percent:-1;
+            percent=d.DisplayLevel(now,ui.O,paused)??-1;
             level=percent<0?"?":percent+"%";
             title=ui.NameOf(d);
             string mode=d.Port.Ble?"Bluetooth LE":d.Port.Usb?"USB-C":"2.4 GHz";
@@ -83,12 +78,12 @@ partial class Tray {
                 d.Suspect?L("Nível incerto","Level unknown"):!current?L("Sem resposta","No reply"):
                 d.Port.Ble?L("Conectado","Connected"):d.Port.Usb?L("Cabo conectado","Cable connected"):L("Na bateria","On battery");
             sub=mode+"  ·  "+state;
-            int age=(int)Math.Max(0,(now-source.Success).TotalSeconds);
+            int age=(int)Math.Max(0,(now-d.Success).TotalSeconds);
             string elapsed=age<60?age+" s":(age/60)+" min";
-            if(current)foot=L("Atualizado há ","Updated ")+elapsed+L(""," ago")+"   ·   "+source.Success.ToLocalTime().ToString("HH:mm:ss");
-            else if(percent>=0)foot=(source!=d?L("Último RF","Last RF"):L("Último nível","Last level"))+" · "+elapsed+L(" atrás"," ago");
+            if(current)foot=L("Atualizado há ","Updated ")+elapsed+L(""," ago")+"   ·   "+d.Success.ToLocalTime().ToString("HH:mm:ss");
+            else if(percent>=0)foot=L("Último nível","Last level")+" · "+elapsed+L(" atrás"," ago");
             else foot=L("Nível indisponível","Level unavailable");
-            if(d.Suspect&&!paused)foot+=L("  ·  100% não confirmado","  ·  100% unconfirmed");
+            if(d.Suspect&&!paused)foot=L("USB informa 100%  ·  Nível não confirmado","USB reports 100%  ·  Level unconfirmed");
             else if(!current&&!paused&&percent>=0)foot+=L("  ·  Desatualizado","  ·  Stale");
             string text=title+" "+sub+" "+level+" "+foot;
             if(AccessibleName!=text){AccessibleName=text;Invalidate();}
@@ -120,6 +115,9 @@ partial class Tray {
             }
             int length=Width-34;
             Shapes.Box(g,ui.bg,16,73,length,7,4);
+            if(d.Suspect&&!ui.engine.Paused){
+                for(int x=18;x<length+10;x+=12)Shapes.Box(g,ui.wash,x,74,7,5,2);
+            }
             if(percent>0){
                 using(var path=Shapes.Round(16,73,length*percent/100f,7,4))
                 using(var brush=new LinearGradientBrush(new Rectangle(16,73,length,7),tint,current&&percent>ui.O.Low?(ui.dark?Color.FromArgb(147,132,255):Color.FromArgb(131,78,221)):tint,0f))

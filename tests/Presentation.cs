@@ -28,7 +28,7 @@ partial class Tray {
                 if(app.FormBorderStyle!=FormBorderStyle.None||app.Controls.OfType<GlyphButton>().Count()!=4||
                     app.Controls.OfType<GlyphButton>().Any(b=>string.IsNullOrEmpty(b.AccessibleName)))throw new Exception("Icon accessibility");
                 var text=app.tiles[device].AccessibleName;
-                if(!text.Contains("68%")||!text.Contains(en?"Charging":"Carregando")||!text.Contains(en?"unconfirmed":"não confirmado"))throw new Exception("Unconfirmed state");
+                if(text.Contains("68%")||app.Level(device)!="?"||!text.Contains("100%")||!text.Contains(en?"Charging":"Carregando")||!text.Contains(en?"unconfirmed":"não confirmado"))throw new Exception("Unconfirmed state");
                 using(var shot=new Bitmap(app.Width,app.Height)){
                     app.DrawToBitmap(shot,app.ClientRectangle);
                     if(shot.GetPixel(100,100).ToArgb()==app.BackColor.ToArgb())throw new Exception("Empty panel");
@@ -48,6 +48,7 @@ partial class Tray {
 class Presentation {
     [STAThread]static void Main(){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        Tray.VerifyPresentation();
+        try{Tray.VerifyPresentation();}
+        catch(Exception ex){Console.Error.WriteLine(ex);Environment.ExitCode=1;}
     }
 }
