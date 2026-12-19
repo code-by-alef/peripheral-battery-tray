@@ -31,7 +31,7 @@ class Sample {
     }
 }
 interface ITransport { Sample Query(Endpoint e,CancellationToken cancel); }
-sealed class Hid : ITransport {
+sealed partial class Hid : ITransport {
     [StructLayout(LayoutKind.Sequential)] struct InterfaceData {public int Size; public Guid Guid; public uint Flags; public IntPtr Reserved;}
     [StructLayout(LayoutKind.Sequential,Size=64)] struct Caps {public ushort Usage,Page,Input,Output;}
     [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid guid);
@@ -106,12 +106,16 @@ sealed class Hid : ITransport {
             if(!GetOverlappedResult(f,&ov,out count,true)||count!=65) throw new Exception("HID length");
         }
     }
+    static byte[] Request(){
+        var report=new byte[65];
+        new byte[]{0,85,48,165,11,46,1,1,1}.CopyTo(report,0);
+        return report;
+    }
     public Sample Query(Endpoint e,CancellationToken token) {
         if(!e.Allowed) throw new Exception("Unsupported");
         using(var f=Open(e.Path,0xc0000000)){
             if(!Describe(e.Path,f).Allowed || !HidD_FlushQueue(f)) throw new Exception("Descriptor/queue");
-            var b=new byte[65];
-            new byte[]{0,85,48,165,11,46,1,1,1}.CopyTo(b,0);
+            var b=Request();
             Transfer(f,b,true,400,token);
             var t=Stopwatch.StartNew();
             while(t.ElapsedMilliseconds<1000){
