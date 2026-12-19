@@ -29,6 +29,9 @@ Process CPU time delta divided by elapsed wall time and logical processor count,
 | Panel | Duration s | Mean CPU | Peak CPU | Mean working set | Mean private | Handles |
 |---|---:|---:|---:|---:|---:|---:|
 |Closed|311|0.0038%|0.104%|37.95|26.33|333–340|
+|Open|306|0.0115%|0.052%|46.57|29.08|355–363|
+
+Open panel test used the development hardware harness with USB and receiver changes. Private memory rose from 25.63 to about 30.7 MiB and leveled off near the end. The panel closed, polling paused and resumed, a manual refresh succeeded, and the harness exited.
 
 ## Cable and notifications
 
@@ -37,7 +40,7 @@ During the first attached session the strict RF parser timed out. Two diagnostic
 * 00:46:34 USB 100 unconfirmed. Removal detected at 00:46:53. First attempt timed out, then 71% RF with charging clear at 00:47:24. Recovery took 31 s. The release adds an earlier four-second retry tested in simulation.
 * 00:47:47 USB 71%, charging flag set. At 00:48:17 the monitor rejected 100% as unconfirmed. At 00:48:37.484 it recorded USB absence and at 00:48:37.504 a fresh RF 80% with charging clear. Subsequent readings were 70%. These times start at OS detection, not at physical movement of the cable.
 
-The owner reported normal mouse operation. No automated pointer input, driver comparison, DPI measurement, forced discharge, system suspend or latency benchmark. Simulated 10% observed by owner. Initial simulated 5% delivery uncertain. No natural threshold crossing. A second instance exited with code zero while the first remained alive.
+The owner reported normal mouse operation. No automated pointer input, driver comparison, DPI measurement, forced discharge, system suspend or latency benchmark. Simulated 10% observed by owner. The owner confirmed the separate simulated 5% retest. No natural threshold crossing. A second instance exited with code zero while the first remained alive.
 
 ## Receiver removal
 
