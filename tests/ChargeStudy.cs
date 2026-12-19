@@ -52,7 +52,8 @@ sealed partial class Hid {
                     }else if(b[2]==250&&b[3]==174){
                         push++;Note("USB heartbeat candidate="+b[10]);
                     }else{
-                        // Log the protocol header only. Unrecognized traffic cannot determine a level.
+                        // Only compare the published heartbeat offset, never accept an unknown subtype.
+                        if(b[2]==250&&b[3]==165)Note("USB FA A5 index9="+b[10]+" (unvalidated)");
                         if(++other<=12)Note("USB other header="+BitConverter.ToString(b,1,3));
                     }
                 }
@@ -65,7 +66,7 @@ sealed partial class Hid {
             if(!first||args.Length!=1||args[0]!="--study"||Process.GetProcessesByName("areyoulowbattery").Any())return 2;
             var rf=Find().Single(p=>p.Allowed&&!p.Usb);
             var hid=new Hid();
-            Note("RF before="+hid.Query(rf,CancellationToken.None).Percent);
+            if(!Find().Any(p=>p.Usb))Note("RF before="+hid.Query(rf,CancellationToken.None).Percent);
             var timer=Stopwatch.StartNew();
             Endpoint usb=null;
             while(timer.Elapsed.TotalSeconds<180){
