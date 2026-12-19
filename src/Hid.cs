@@ -22,10 +22,10 @@ sealed class Endpoint {
 class Sample {
     public int Percent;
     public bool Charging;
-    public static Sample Parse(byte[] b) {
+    public static Sample Parse(byte[] b,bool usb=false) {
         int i=b.Length==65 && b[0]==0?1:0;
         if(b.Length-i!=64 || b[i]!=170 || b[i+1]!=48 || b[i+2]!=165 ||
-           b[i+3]!=11 || b[i+4]!=10 || b[i+5]!=1 || b[i+6]!=1 || b[i+7]!=1 ||
+           (usb ? b[i+3]!=13+b[i+8]+b[i+9] : b[i+3]!=0x0b) || b[i+4]!=10 || b[i+5]!=1 || b[i+6]!=1 || b[i+7]!=1 ||
            b[i+8]>100 || b[i+9]>1) return null;
         return new Sample{Percent=b[i+8],Charging=b[i+9]==1};
     }
@@ -116,7 +116,10 @@ sealed class Hid : ITransport {
             var t=Stopwatch.StartNew();
             while(t.ElapsedMilliseconds<1000){
                 Transfer(f,b,false,Math.Max(1,1000-(int)t.ElapsedMilliseconds),token);
-                var value=Sample.Parse(b);
+                #if DIAGNOSTIC
+                if(b[0]==0&&b[1]==170&&b[2]==48)Console.WriteLine(BitConverter.ToString(b,1,10));
+#endif
+                var value=Sample.Parse(b,e.Usb);
                 if(value!=null)return value;
             }
             throw new Exception("Invalid frame");

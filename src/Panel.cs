@@ -51,7 +51,7 @@ partial class Tray {
         ClientSize=new Size(398,272);BackColor=bg;KeyPreview=true;
         TextAt(this,L("Baterias","Batteries"),18,9,182,34,23,true);
         status=TextAt(this,"",194,12,186,29,13);status.TextAlign=ContentAlignment.MiddleRight;
-        cards=new FlowLayoutPanel{Left=16,Top=55,Width=380,Height=142,AutoScroll=true,WrapContents=false,FlowDirection=FlowDirection.TopDown};
+        cards=new FlowLayoutPanel{Left=16,Top=55,Width=380,Height=146,AutoScroll=true,WrapContents=false,FlowDirection=FlowDirection.TopDown};
         Controls.Add(cards);
         ActionAt(this,L("Atualizar","Refresh"),16,217,106,UpdateNow,true);
         pause=ActionAt(this,"",130,217,106,Toggle);
@@ -80,14 +80,15 @@ partial class Tray {
         Location=new Point(a.Right-Width-12,a.Bottom-Height-12);Show();Activate();
     }
     void Render(){
-        var devices=engine.All.Values.OrderByDescending(d=>d==Primary()).ThenBy(d=>d.Port.Id).ToList();
+        var devices=engine.All.Values.Where(d=>d.Present||!d.Port.Usb).OrderByDescending(d=>d==Primary()).ThenBy(d=>d.Port.Id).ToList();
         string key=string.Join(",",devices.Select(d=>d.Port.Id));
         if(layout!=key){
             layout=key;labels.Clear();
             while(cards.Controls.Count>0)cards.Controls[0].Dispose();
             int extra=Math.Min(2,Math.Max(0,devices.Count-1))*144;
-            ClientSize=new Size(398,272+extra);cards.Height=142+extra;
+            ClientSize=new Size(398,272+extra);cards.Height=146+extra;
             foreach(Button b in Controls.OfType<Button>())b.Top=217+extra;
+            if(Visible){var area=Screen.FromControl(this).WorkingArea;Top=Math.Min(Top,area.Bottom-Height-12);}
             if(devices.Count==0)TextAt(cards,L("Nenhum dispositivo compatível.\nConecte o receptor YJX e confira o diagnóstico.","No supported device found.\nConnect a YJX receiver and check diagnostics."),0,0,350,115,15);
             foreach(var d in devices){
                 var p=new Panel{Width=362,Height=135,BackColor=card,Margin=new Padding(0,0,0,9)};
