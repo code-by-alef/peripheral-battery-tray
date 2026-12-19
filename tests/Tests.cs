@@ -41,6 +41,9 @@ class Tests {
         Check(ready(),"worker deadline");
     }
     [STAThread]static void Main(){
+        try{Run();}catch(Exception ex){Console.Error.WriteLine(ex);Environment.ExitCode=1;}
+    }
+    static void Run(){
         var frame=new byte[64];
         new byte[]{170,48,165,11,10,1,1,1}.CopyTo(frame,0);
         foreach(byte n in new byte[]{62,68,0,5,10,100}){

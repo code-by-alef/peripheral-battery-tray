@@ -48,6 +48,7 @@ partial class Tray {
 class Presentation {
     [STAThread]static void Main(){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        Tray.VerifyPresentation();
+        try{Tray.VerifyPresentation();}
+        catch(Exception ex){Console.Error.WriteLine(ex);Environment.ExitCode=1;}
     }
 }

@@ -40,7 +40,10 @@ sealed partial class Hid {
                     int remaining=(int)Math.Max(1,sent*15000-clock.ElapsedMilliseconds);
                     try{Transfer(f,b,false,remaining,CancellationToken.None);}
                     catch(TimeoutException){continue;}
-                    if(b[0]!=0||b[1]!=170){other++;continue;}
+                    if(b[0]!=0||b[1]!=170){
+                        if(++other<=12)Note("USB alternate header="+BitConverter.ToString(b,0,4));
+                        continue;
+                    }
                     if(b[2]==48&&b[3]==165){
                         replies++;
                         var value=Sample.Parse(b,true);
@@ -48,7 +51,10 @@ sealed partial class Hid {
                             " nonzero payload bytes after flag="+b.Skip(11).Count(x=>x!=0));
                     }else if(b[2]==250&&b[3]==174){
                         push++;Note("USB heartbeat candidate="+b[10]);
-                    }else other++;
+                    }else{
+                        // Log the protocol header only. Unrecognized traffic cannot determine a level.
+                        if(++other<=12)Note("USB other header="+BitConverter.ToString(b,1,3));
+                    }
                 }
             }finally{Note("USB duration="+(int)clock.Elapsed.TotalSeconds+"s queries="+sent+" replies="+replies+" heartbeats="+push+" other="+other);}
         }
