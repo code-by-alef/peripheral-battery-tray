@@ -9,7 +9,7 @@ using System.Web.Script.Serialization;
 
 public sealed class Options {
     public int Seconds=30, Low=10, Critical=5, Theme=0;
-    public bool English=false,Sound=false,Game=false;
+    public bool Bluetooth=false,English=false,Sound=false,Game=false;
     public string Primary="";
     public Dictionary<string,string> Names=new Dictionary<string,string>();
     public int Period {get{return Game?Math.Max(120,Seconds):Seconds;}}
@@ -71,6 +71,7 @@ sealed class Engine {
     public Options Opt;
     public ITransport Transport=new Hid();
     public Func<List<Endpoint>> Discover=Hid.Find;
+    public List<Endpoint> Bluetooth=new List<Endpoint>();
     public Func<DateTime> Clock=()=>DateTime.UtcNow;
     public Action<Device,int> Changed=(d,n)=>{};
     public Action<string> Log=s=>{};
@@ -93,15 +94,16 @@ sealed class Engine {
             int start=revision;
             try{
                 var ports=await Task.Run(Discover);
+                if(Opt.Bluetooth)ports.AddRange(Bluetooth);
                 if(start!=revision||Stop.IsCancellationRequested)return;
                 bool usb=ports.Any(e=>e.Usb);
                 foreach(var e in ports)if(!All.ContainsKey(e.Id))All[e.Id]=new Device{Port=e};
                 foreach(var d in All.Values){
                     bool here=ports.Any(e=>e.Id==d.Port.Id);
-                    bool block=usb&&!d.Port.Usb;
+                    bool block=usb&&!d.Port.Usb&&!d.Port.Ble;
                     if(here!=d.Present||block!=d.Blocked){
                         d.Present=here;d.Blocked=block;d.Invalidate();
-                        Log((d.Port.Usb?"USB":"RF")+" present="+here+" blocked="+block);
+                        Log((d.Port.Ble?"BLE":d.Port.Usb?"USB":"RF")+" present="+here+" blocked="+block);
                         Changed(d,0);
                     }
                 }
@@ -111,10 +113,10 @@ sealed class Engine {
         }
         if(Problem!="")return;
         foreach(var d in All.Values)
-            if(d.Present&&!d.Blocked&&d.Port.Allowed&&!d.Busy&&Clock()>=d.Next)Read(d);
+            if(d.Present&&!d.Blocked&&d.Port.Supported&&!d.Busy&&Clock()>=d.Next)Read(d);
     }
     public static bool Contradiction(IEnumerable<Device> devices,DateTime now){
-        return devices.Any(r=>!r.Port.Usb&&r.Last!=null&&r.Last.Percent<90&&(now-r.Success).TotalMinutes<10);
+        return devices.Any(r=>!r.Port.Ble&&!r.Port.Usb&&r.Last!=null&&r.Last.Percent<90&&(now-r.Success).TotalMinutes<10);
     }
     async void Read(Device d){
         d.Busy=true;d.Attempt=Clock();
@@ -122,7 +124,7 @@ sealed class Engine {
         int generation=d.Generation;
         Sample s=null;string reason="No reply";
         try{s=await Task.Run(()=>Transport.Query(d.Port,Stop.Token));}
-        catch(Exception ex){reason=ex.Message;}
+        catch(Exception ex){reason=d.Port.Ble?"BLE unavailable":ex.Message;}
         finally{d.Busy=false;}
         if(Stop.IsCancellationRequested||generation!=d.Generation)return;
         var now=Clock();
@@ -131,7 +133,7 @@ sealed class Engine {
             if(d.Suspect){s=null;reason="USB 100% ?";}
         }
         int alert=d.Apply(s,now,Opt,reason);
-        Log((d.Port.Usb?"USB":"RF")+" HID "+(s==null?reason:s.Percent+"% flag="+s.Charging)+" "+t.ElapsedMilliseconds+"ms errors="+d.Failures+" next="+d.Next.ToString("o"));
+        Log((d.Port.Ble?"BLE GATT ":d.Port.Usb?"USB HID ":"RF HID ")+(s==null?reason:s.Percent+"% flag="+s.Charging)+" "+t.ElapsedMilliseconds+"ms errors="+d.Failures+" next="+d.Next.ToString("o"));
         Changed(d,alert);
     }
 }

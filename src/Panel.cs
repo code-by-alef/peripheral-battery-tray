@@ -94,7 +94,7 @@ partial class Tray {
                 cards.Controls.Add(p);
                 var name=TextAt(p,NameOf(d),16,9,228,28,18,true);
                 var level=TextAt(p,"",241,3,105,52,32,true);level.TextAlign=ContentAlignment.MiddleRight;
-                var kind=TextAt(p,L("Mouse  /  HID","Mouse  /  HID"),16,36,205,21,13);
+                var kind=TextAt(p,d.Port.Ble?"Bluetooth LE":"Mouse  /  HID",16,36,205,21,13);
                 var line=new Panel{Left=16,Top=66,Width=330,Height=6,BackColor=bg};p.Controls.Add(line);
                 var fill=new Label{BackColor=accent,Height=6};line.Controls.Add(fill);
                 labels[d]=new[]{level,fill,TextAt(p,"",16,79,334,24,14,true),TextAt(p,"",16,103,334,23,13),name,kind};
@@ -109,9 +109,9 @@ partial class Tray {
             l[1].Width=Level(d)=="?"?0:(int)(3.3*d.Last.Percent);
             l[2].Text=Detail(d);
             string q=d.Quality(DateTime.UtcNow,O);
-            l[3].Text=(live?L("Resposta HID","HID reply"):q=="Stale"?L("Desatualizada","Stale"):L("Sem confirmação","Unconfirmed"))+
+            l[3].Text=(live?d.Port.Ble?"GATT":L("Resposta HID","HID reply"):q=="Stale"?L("Desatualizada","Stale"):L("Sem confirmação","Unconfirmed"))+
                 (d.Success==default(DateTime)?"":"  "+d.Success.ToLocalTime().ToString("HH:mm:ss"))+
-                (!d.Present||d.Blocked||engine.Paused||!d.Port.Allowed?"":"   ·   "+L("Próxima ","Next ")+(d.Busy?"…":d.Next.ToLocalTime().ToString("HH:mm:ss")));
+                (!d.Present||d.Blocked||engine.Paused||!d.Port.Supported?"":"   ·   "+L("Próxima ","Next ")+(d.Busy?"…":d.Next.ToLocalTime().ToString("HH:mm:ss")));
         }
     }
     Form Dialog(string title,int height){
@@ -133,7 +133,7 @@ partial class Tray {
             var lang=Choice(f,L("Idioma","Language"),55,new[]{"Português (Brasil)","English"},O.English?1:0);
             var theme=Choice(f,L("Tema","Theme"),94,new[]{L("Sistema","System"),L("Claro","Light"),L("Escuro","Dark")},O.Theme);
             var ids=new[]{""}.Concat(engine.All.Keys).ToList();
-            var main=Choice(f,L("Principal","Primary"),133,ids.Select(i=>i==""?L("Automático","Automatic"):NameOf(engine.All[i])+" "+(engine.All[i].Port.Usb?"USB":"RF")).ToArray(),ids.IndexOf(O.Primary));
+            var main=Choice(f,L("Principal","Primary"),133,ids.Select(i=>i==""?L("Automático","Automatic"):NameOf(engine.All[i])+" "+(engine.All[i].Port.Ble?"BLE":engine.All[i].Port.Usb?"USB":"RF")).ToArray(),ids.IndexOf(O.Primary));
             TextAt(f,L("Apelido","Nickname"),16,172,150,30,14,true);
             var alias=new TextBox{Left=174,Top=172,Width=214,MaxLength=25};f.Controls.Add(alias);
             Action load=()=>{string s;alias.Enabled=main.SelectedIndex>0;alias.Text=O.Names.TryGetValue(ids[main.SelectedIndex],out s)?s:"";};
@@ -147,10 +147,10 @@ partial class Tray {
             var auto=Check(f,L("Iniciar com Windows","Start with Windows"),318,Startup());
             ActionAt(f,L("Testar notificações","Test notifications"),16,360,180,Simulate);
             ActionAt(f,L("Diagnóstico","Diagnostics"),208,360,180,Diagnostics);
-            TextAt(f,L("O Windows pode silenciar ou agrupar os avisos.","Windows may mute or group notifications."),16,409,375,32,13);
+            var ble=Check(f,L("Bluetooth LE • experimental","Bluetooth LE • experimental"),409,O.Bluetooth);
             ActionAt(f,L("Salvar","Save"),16,473,372,()=>{
                 if(crit.Value>=low.Value){MessageBox.Show(L("O crítico deve ser menor que o baixo.","Critical must be lower than low."));return;}
-                Startup(auto.Checked);O.Game=game.Checked;O.Sound=sound.Checked;O.Low=(int)low.Value;O.Critical=(int)crit.Value;
+                Startup(auto.Checked);O.Bluetooth=ble.Checked;bleDue=DateTime.MinValue;O.Game=game.Checked;O.Sound=sound.Checked;O.Low=(int)low.Value;O.Critical=(int)crit.Value;
                 O.Seconds=times[interval.SelectedIndex];O.Theme=theme.SelectedIndex;O.English=lang.SelectedIndex==1;
                 O.Primary=ids[main.SelectedIndex];
                 if(O.Primary!=""){if(alias.Text.Trim()=="")O.Names.Remove(O.Primary);else O.Names[O.Primary]=alias.Text.Trim();}
@@ -167,7 +167,7 @@ partial class Tray {
         using(var f=Dialog(L("Diagnóstico","Diagnostics"),424)){
             var view=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Left=16,Top=16,Width=375,Height=330};
             f.Controls.Add(view);
-            view.Text=engine.Problem+string.Join("\r\n",engine.All.Values.Select(d=>string.Format("{0} MI_02 {1:X4}:{2:X2} {3}/{4} {5} {6}",NameOf(d),d.Port.Page,d.Port.Usage,d.Port.Input,d.Port.Output,d.Quality(DateTime.UtcNow,O),d.Error)))+
+            view.Text=engine.Problem+string.Join("\r\n",engine.All.Values.Select(d=>string.Format("{0} {1:X4}:{2:X2} {3}/{4} {5} {6}",NameOf(d)+(d.Port.Ble?" GATT":" MI_02"),d.Port.Page,d.Port.Usage,d.Port.Input,d.Port.Output,d.Quality(DateTime.UtcNow,O),d.Error)))+
                 "\r\n"+(File.Exists(LogFile)?string.Join("\r\n",File.ReadLines(LogFile).Reverse().Take(40)):"");
             ActionAt(f,L("Exportar log","Export log"),16,366,178,()=>{
                 using(var save=new SaveFileDialog{FileName="battery.log",Filter="Log|*.log"})if(save.ShowDialog()==DialogResult.OK)File.Copy(LogFile,save.FileName,true);
