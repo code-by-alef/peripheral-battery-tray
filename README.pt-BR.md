@@ -2,9 +2,15 @@
 
 Monitor de bateria para Windows 10/11 x64. Funciona offline e mostra a porcentagem na bandeja. O primeiro modelo testado foi o Smailwolf RS7 com receptor de 2,4 GHz.
 
-[Baixar prévia v0.1.0](https://github.com/code-by-alef/peripheral-battery-tray/releases/tag/v0.1.0) · [Compatibilidade](docs/compatibility.md) · [Medições](docs/measurements.md)
+[Baixar prévia v0.2.0](https://github.com/code-by-alef/peripheral-battery-tray/releases/tag/v0.2.0) · [Compatibilidade](docs/compatibility.md) · [Medições](docs/measurements.md)
 
 ![Painel do RS7 com apelido local no Windows 11](docs/panel.png)
+
+## Novidades da versão 0.2.0
+
+O painel flutuante tem quatro ícones. Da esquerda para a direita, eles atualizam a leitura, pausam ou retomam as consultas, abrem as preferências e ocultam o painel. Passe o mouse para ver os nomes. Use Tab e Espaço pelo teclado, Esc para fechar ou arraste pelo título.
+
+Mesmo se o nível informado pelo cabo for duvidoso, o raio indica que o mouse informou carregamento. A porcentagem esmaecida é a última leitura confiável com sua idade. Ela some após dez minutos. [Teste físico do RS7](docs/rs7-0.2.0.md).
 
 ## Instalação
 
@@ -19,7 +25,7 @@ A consulta ocorre a cada 30 segundos, mesmo com o painel fechado. Há opções d
 
 Um ponto de interrogação indica leitura incerta. No RS7, a conexão USB pode produzir 100% em segundos. O aplicativo sinaliza esse salto e volta ao receptor ao retirar o cabo. O USB suspende temporariamente todos os receptores YJX compatíveis. Bluetooth LE é experimental e vem desligado.
 
-Em 311 segundos de teste com o painel fechado, a versão de desenvolvimento usou em média 26,33 MiB privados e 0,0038% da CPU total. A leitura depende do firmware. Consulte as [limitações](docs/architecture.md).
+Na versão 0.1.0, em 311 segundos de teste com o painel fechado, a versão de desenvolvimento usou em média 26,33 MiB privados e 0,0038% da CPU total. A leitura depende do firmware. Consulte as [limitações](docs/architecture.md).
 
 ## Atualizar ou remover
 

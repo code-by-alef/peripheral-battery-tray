@@ -6,7 +6,7 @@ Check the tray overflow and pause status. Close competing battery monitors, use 
 
 **USB 100% não confirmado**
 
-A wired RS7 can jump from 71 to 100 in one poll. Disconnect the data cable and wait for a fresh RF reply. External charging that creates no Windows USB device depends on the charging flag. A stale value shows its age, then disappears after ten minutes.
+A wired RS7 can jump from 71 to 100 in one poll. Keep charging normally. Check the age under the dimmed level. A fresh RF reply is requested when you unplug. External charging that creates no Windows USB device depends on the charging flag. A stale value shows its age, then disappears after ten minutes.
 
 **Avisos / Notifications**
 
@@ -18,4 +18,4 @@ Right-click → Diagnostics to review attempts, next times, errors and report si
 
 **Hardware developer test**
 
-Close other monitors. build\Probe.exe lists matching capabilities. The --read option sends the allowlisted query and --usb limits it to wired devices. Set PBT_HARDWARE_BUILD=yes before build.ps1 to compile tests/PanelSmoke.cs. Run the resulting HardwareSmoke.exe from the repository root with the test RS7 attached. It takes local snapshots, uses a temporary RS7 label, waits more than five minutes and exercises pause, resume and refresh. PBT_SIMULATE=yes enables simulated warnings. Never run this hardware harness in CI.
+Close other monitors. build\Probe.exe lists matching capabilities. The --read option sends the allowlisted query and --usb limits it to wired devices. Set PBT_HARDWARE_BUILD=yes before build.ps1 to compile tests/PanelSmoke.cs. Run the resulting HardwareSmoke.exe from the repository root with the test RS7 attached. It takes local snapshots using your saved nicknames, simulates a resume callback and waits up to five minutes for an attachment and removal cycle. It then exercises pause, resume and refresh. Review each image before sharing. Never run this hardware harness in CI.
