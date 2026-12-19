@@ -102,7 +102,7 @@ sealed class Engine {
                     bool here=ports.Any(e=>e.Id==d.Port.Id);
                     bool block=usb&&!d.Port.Usb&&!d.Port.Ble;
                     if(here!=d.Present||block!=d.Blocked){
-                        d.ReturningToRadio=here&&d.Blocked&&!block;
+                        d.ReturningToRadio=here&&!block&&!d.Port.Usb&&!d.Port.Ble&&(d.Blocked||!d.Present&&d.Last!=null);
                         d.Present=here;d.Blocked=block;d.Invalidate();
                         Log((d.Port.Ble?"BLE":d.Port.Usb?"USB":"RF")+" present="+here+" blocked="+block);
                         Changed(d,0);

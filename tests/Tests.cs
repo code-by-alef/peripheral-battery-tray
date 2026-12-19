@@ -122,6 +122,12 @@ class Tests {
         Check(!usb.Live(now,o)&&!rf.Live(now,o)&&rf.Next==now.AddSeconds(4),"handoff retry");
         now=now.AddSeconds(4);monitor.Tick();Until(()=>rf.Live(now,o));
         Check(rf.Last.Percent==68&&!rf.Last.Charging&&rf.Success>before,"automatic return");
+        monitor.Discover=()=>new List<Endpoint>();monitor.Refresh(true);monitor.Tick();
+        Until(()=>!rf.Present);
+        Check(!rf.Live(now,o),"unplugged receiver");
+        monitor.Discover=()=>new List<Endpoint>{a};monitor.Refresh(true);monitor.Tick();
+        Until(()=>rf.Live(now,o));
+        Check(wire.RfCalls==4,"receiver reconnect");
         monitor.Stop.Cancel();
         Console.WriteLine("PASS: "+count);
     }
