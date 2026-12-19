@@ -13,7 +13,7 @@ public sealed class Options {
     public string Primary="";
     public Dictionary<string,string> Names=new Dictionary<string,string>();
     public int Period {get{return Game?Math.Max(120,Seconds):Seconds;}}
-    public bool Valid(){return new[]{15,30,60,120}.Contains(Seconds)&&Critical>=1&&Critical<Low&&Low<=95&&Theme>=0&&Theme<=2&&Names!=null;}
+    public bool Valid(){return Primary!=null&&Names!=null&&Names.All(pair=>pair.Value!=null&&pair.Value.Length<=25)&& new[]{15,30,60,120}.Contains(Seconds)&&Critical>=1&&Critical<Low&&Low<=95&&Theme>=0&&Theme<=2;}
     public static Options Read(string path){
         try{var o=new JavaScriptSerializer().Deserialize<Options>(File.ReadAllText(path));if(o.Valid())return o;}catch{}
         return new Options();
@@ -43,7 +43,7 @@ sealed class Device {
     public int Failures;
     public Sample Last;
     public string Error="";
-    public bool Busy,Present,Blocked,Suspect;
+    public bool Busy,Present,Blocked,Suspect,ReturningToRadio;
     public int Generation;
     public Alerts Alerts=new Alerts();
     public bool Live(DateTime now,Options o){return Present&&!Blocked&&Error==""&&Last!=null&&(now-Success).TotalSeconds<o.Period*2+3;}
@@ -102,6 +102,7 @@ sealed class Engine {
                     bool here=ports.Any(e=>e.Id==d.Port.Id);
                     bool block=usb&&!d.Port.Usb&&!d.Port.Ble;
                     if(here!=d.Present||block!=d.Blocked){
+                        d.ReturningToRadio=here&&!block&&!d.Port.Usb&&!d.Port.Ble&&(d.Blocked||!d.Present&&d.Last!=null);
                         d.Present=here;d.Blocked=block;d.Invalidate();
                         Log((d.Port.Ble?"BLE":d.Port.Usb?"USB":"RF")+" present="+here+" blocked="+block);
                         Changed(d,0);
@@ -129,10 +130,15 @@ sealed class Engine {
         if(Stop.IsCancellationRequested||generation!=d.Generation)return;
         var now=Clock();
         if(d.Port.Usb&&s!=null){
-            d.Suspect=s.Percent==100&&(d.Suspect||Contradiction(All.Values,now));
-            if(d.Suspect){s=null;reason="USB 100% ?";}
+            // This firmware can report 100 immediately on cable insertion.
+            bool corroborated=All.Values.Any(r=>!r.Port.Usb&&!r.Port.Ble&&r.Last!=null&&r.Last.Percent>=90&&(now-r.Success).TotalMinutes<10)
+                || d.Last!=null&&d.Last.Percent>=90&&(now-d.Success).TotalMinutes<10;
+            d.Suspect=s.Percent==100&&(Contradiction(All.Values,now)||!corroborated);
+            if(d.Suspect){Log("USB HID unconfirmed 100% flag="+s.Charging);s=null;reason="USB 100% ?";}
         }
         int alert=d.Apply(s,now,Opt,reason);
+        if(d.ReturningToRadio&&s==null)d.Next=now.AddSeconds(4);
+        d.ReturningToRadio=false;
         Log((d.Port.Ble?"BLE GATT ":d.Port.Usb?"USB HID ":"RF HID ")+(s==null?reason:s.Percent+"% flag="+s.Charging)+" "+t.ElapsedMilliseconds+"ms errors="+d.Failures+" next="+d.Next.ToString("o"));
         Changed(d,alert);
     }

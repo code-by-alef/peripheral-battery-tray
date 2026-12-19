@@ -11,5 +11,5 @@ while($t.Elapsed.TotalSeconds -lt 305 -and !$p.HasExited){
  $cpu=($p.CPU-$last)*100/($now-$prev)/[Environment]::ProcessorCount
  $last=$p.CPU
  $prev=$now
- [pscustomobject]@{s=$now;cpu=$cpu;ws=$p.WorkingSet64/1MB;private=$p.PrivateMemorySize64/1MB;handles=$p.HandleCount} | Export-Csv "build/$File.csv" -Append -NoTypeInformation
+ [pscustomobject]@{s=$now;cpu=$cpu;ws=$p.WorkingSet64/1MB;private=$p.PrivateMemorySize64/1MB;handles=$p.HandleCount} | Export-Csv "build/$File.csv" -Append
 }

@@ -8,15 +8,22 @@ partial class Tray {
         await System.Threading.Tasks.Task.Delay(3000);
         OpenPanel();
         var d=Primary();
-        if(d==null||d.Last==null)throw new Exception("Expected live hardware");
-        O.Names[d.Port.Id]="Smailwolf RS7";
+        if(d==null||d.Last==null&&!d.Suspect)throw new Exception("Expected live hardware");
+        foreach(var port in engine.All.Values)O.Names[port.Port.Id]="Smailwolf RS7";
         layout=null;Render();
-        using(var b=new Bitmap(ClientSize.Width,ClientSize.Height)){
-            DrawToBitmap(b,ClientRectangle);
+        using(var b=new Bitmap(Width,Height)){
+            DrawToBitmap(b,new Rectangle(Point.Empty,Size));
             b.Save(Path.GetFullPath(@"build\panel.png"),ImageFormat.Png);
         }
-        Simulate();
+        // Simulation is opt-in during hardware acceptance.
+        if(Environment.GetEnvironmentVariable("PBT_SIMULATE")=="yes")Simulate();
         await System.Threading.Tasks.Task.Delay(310000);
+        if(Primary()!=null&&Primary().Live(DateTime.UtcNow,O)){
+            using(var shot=new Bitmap(Width,Height)){
+                DrawToBitmap(shot,new Rectangle(Point.Empty,Size));
+                shot.Save(Path.GetFullPath(@"build\wireless.png"),ImageFormat.Png);
+            }
+        }
         Hide();Toggle();
         if(!engine.Paused)throw new Exception("pause");
         Toggle();await System.Threading.Tasks.Task.Delay(2500);

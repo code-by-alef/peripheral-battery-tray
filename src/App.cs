@@ -36,7 +36,7 @@ partial class Tray : Form {
     }
     Device Primary(){
         Device fixedChoice;
-        if(O.Primary!=null&&O.Primary!=""&&engine.All.TryGetValue(O.Primary,out fixedChoice)&&!fixedChoice.Blocked)return fixedChoice;
+        if(O.Primary!=null&&O.Primary!=""&&engine.All.TryGetValue(O.Primary,out fixedChoice)&&(!fixedChoice.Port.Usb||fixedChoice.Present)&&!fixedChoice.Blocked)return fixedChoice;
         return engine.All.Values.OrderByDescending(d=>d.Present&&!d.Blocked).ThenBy(d=>d.Port.Id).FirstOrDefault();
     }
     string NameOf(Device d){
@@ -48,8 +48,8 @@ partial class Tray : Form {
         bool live=d.Live(now,O)&&!engine.Paused;
         string quality=d.Quality(now,O);
         string state=engine.Paused?L("Pausado","Paused"):!d.Present?L("Ausente","Absent"):d.Blocked?L("RF suspenso","RF held"):
-            live?(d.Port.Ble?L("Carga desconhecida","Charge unknown"):d.Last.Charging?L("Carregando","Charging"):d.Port.Usb?L("Cabo • carga incerta","USB • charge unknown"):L("Em uso","On battery")):
-            d.Error=="USB 100% ?"?d.Error:quality=="Unsupported"?L("Sem suporte","Unsupported"):L("Sem leitura atual","No fresh data");
+            live?(d.Port.Ble?L("Carga desconhecida","Charge unknown"):d.Last.Charging?L("Carregando","Charging"):d.Port.Usb?L("Cabo • carga incerta","USB • charge unknown"):L("Na bateria","On battery")):
+            d.Error=="USB 100% ?"?L("100% não confirmado","100% unconfirmed"):quality=="Unsupported"?L("Sem suporte","Unsupported"):L("Sem leitura atual","No fresh data");
         return (d.Port.Ble?"BLE":d.Port.Usb?"USB-C":"2.4 GHz")+" · "+state+(d.Last==null?"":" · "+(int)Math.Max(0,(now-d.Success).TotalSeconds)+"s");
     }
     string Level(Device d){
@@ -60,7 +60,8 @@ partial class Tray : Form {
         bool live=d!=null&&!engine.Paused&&d.Live(DateTime.UtcNow,O);
         string number=engine.Paused?"Ⅱ":live?d.Last.Percent.ToString():"?";
         string hint=d==null?L("Sem dispositivo compatível","No compatible device"):NameOf(d)+" "+Level(d)+"\n"+Detail(d);
-        tray.Text=hint.Substring(0,Math.Min(63,hint.Length));
+        hint=hint.Substring(0,Math.Min(63,hint.Length));
+        if(tray.Text!=hint)tray.Text=hint;
         bool charge=live&&d.Last.Charging;
         int size=Math.Max(16,GetSystemMetrics(49));
         string key=number+charge+size+":"+O.Low;
@@ -103,7 +104,7 @@ partial class Tray : Form {
     }
     void Wake(object sender,EventArgs e){if(!quitting&&IsHandleCreated)BeginInvoke((Action)(()=>rescan=DateTime.UtcNow));}
     void Quit(){
-        quitting=true;ticker.Stop();engine.Stop.Cancel();
+        quitting=true;ticker.Stop();engine.Stop.Cancel();Log("exit");
         SystemEvents.PowerModeChanged-=Wake;SystemEvents.SessionSwitch-=Wake;
         tray.Visible=false;var icon=tray.Icon;tray.Dispose();if(icon!=null)icon.Dispose();
         Application.ExitThread();
@@ -128,6 +129,7 @@ partial class Tray : Form {
             using(var app=new Tray()){
                 app.Pulse();
                 if(args.Contains("--panel"))app.OpenPanel();
+                if(args.Contains("--test-critical"))app.Notify(app.L("SIMULAÇÃO","SIMULATION"),5,true);
                 Application.Run();
                 if(!app.quitting)app.Quit();
             }

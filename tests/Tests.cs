@@ -18,6 +18,18 @@ class Fake : ITransport {
         return new Sample{Percent=68};
     }
 }
+class CableTransport : ITransport {
+    public int RfCalls,UsbCalls;
+    public Sample Query(Endpoint port,CancellationToken cancel){
+        if(port.Usb){
+            UsbCalls++;
+            return new Sample{Percent=UsbCalls==1?100:70,Charging=true};
+        }
+        RfCalls++;
+        if(RfCalls==2)throw new TimeoutException("timeout");
+        return new Sample{Percent=RfCalls==1?62:68};
+    }
+}
 class Tests {
     static int count;
     static void Check(bool ok,string label){if(!ok)throw new Exception(label);count++;}
@@ -42,6 +54,11 @@ class Tests {
         foreach(int i in new[]{0,1,2,3,4,5,6,7,8,9}){
             byte old=frame[i];frame[i]=255;Check(Sample.Parse(frame)==null,"invalid "+i);frame[i]=old;
         }
+        frame[3]=76;frame[8]=62;
+        Check(Sample.Parse(frame,true).Charging&&Sample.Parse(frame,true).Percent==62,"USB physical fixture");
+        Check(Sample.Parse(frame)==null,"USB on RF");
+        frame[8]=100;frame[3]=114;
+        Check(Sample.Parse(frame,true).Percent==100,"USB physical 100 fixture");
         frame[1]=250;frame[2]=174;Check(Sample.Parse(frame)==null,"heartbeat");
         var a=Port("A");Check(a.Allowed,"allow");
         foreach(string bad in new[]{"mi_00","mi_01","mi_020"})Check(!Endpoint.Match(a.Path.Replace("mi_02",bad),false),"interface");
@@ -84,6 +101,34 @@ class Tests {
         engine.Refresh(true);engine.Tick();Until(()=>fake.Calls==6&&!engine.All["A"].Busy);
         engine.Stop.Cancel();
         try{fake.Query(a,engine.Stop.Token);Check(false,"cancel");}catch(OperationCanceledException){count++;}
+        var cable=Port("U");cable.Usb=true;cable.Path=cable.Path.Replace("a8a5","a8a4");
+        Check(cable.Allowed,"USB descriptor");
+        bool connected=false;
+        var wire=new CableTransport();
+        var monitor=new Engine{Opt=o,Clock=()=>now,Transport=wire,
+            Discover=()=>connected?new List<Endpoint>{a,cable}:new List<Endpoint>{a}};
+        monitor.Tick();Until(()=>monitor.All.Count==1&&monitor.All["A"].Last!=null);
+        var rf=monitor.All["A"];
+        Check(rf.Last.Percent==62,"RF initial");
+        var before=rf.Success;
+        connected=true;now=now.AddSeconds(1);monitor.Refresh(true);monitor.Tick();
+        Until(()=>monitor.All.Count==2&&monitor.All["U"].Suspect);
+        var usb=monitor.All["U"];
+        Check(rf.Blocked&&rf.Success==before&&usb.Last==null&&usb.Success==DateTime.MinValue,"reject USB jump");
+        now=now.AddSeconds(31);monitor.Tick();Until(()=>usb.Live(now,o));
+        Check(usb.Last.Percent==70&&usb.Last.Charging&&wire.RfCalls==1,"wired precedence");
+        connected=false;now=now.AddSeconds(1);monitor.Refresh(true);monitor.Tick();
+        Until(()=>rf.Failures==1);
+        Check(!usb.Live(now,o)&&!rf.Live(now,o)&&rf.Next==now.AddSeconds(4),"handoff retry");
+        now=now.AddSeconds(4);monitor.Tick();Until(()=>rf.Live(now,o));
+        Check(rf.Last.Percent==68&&!rf.Last.Charging&&rf.Success>before,"automatic return");
+        monitor.Discover=()=>new List<Endpoint>();monitor.Refresh(true);monitor.Tick();
+        Until(()=>!rf.Present);
+        Check(!rf.Live(now,o),"unplugged receiver");
+        monitor.Discover=()=>new List<Endpoint>{a};monitor.Refresh(true);monitor.Tick();
+        Until(()=>rf.Live(now,o));
+        Check(wire.RfCalls==4,"receiver reconnect");
+        monitor.Stop.Cancel();
         Console.WriteLine("PASS: "+count);
     }
 }
