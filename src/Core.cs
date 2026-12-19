@@ -1,0 +1,137 @@
+using System;
+using System.Linq;
+using System.IO;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
+
+public sealed class Options {
+    public int Seconds=30, Low=10, Critical=5, Theme=0;
+    public bool English=false,Sound=false,Game=false;
+    public string Primary="";
+    public Dictionary<string,string> Names=new Dictionary<string,string>();
+    public int Period {get{return Game?Math.Max(120,Seconds):Seconds;}}
+    public bool Valid(){return new[]{15,30,60,120}.Contains(Seconds)&&Critical>=1&&Critical<Low&&Low<=95&&Theme>=0&&Theme<=2&&Names!=null;}
+    public static Options Read(string path){
+        try{var o=new JavaScriptSerializer().Deserialize<Options>(File.ReadAllText(path));if(o.Valid())return o;}catch{}
+        return new Options();
+    }
+    public void Save(string path){
+        File.WriteAllText(path+".tmp",new JavaScriptSerializer().Serialize(this));
+        if(File.Exists(path))File.Replace(path+".tmp",path,null);else File.Move(path+".tmp",path);
+    }
+}
+sealed class Alerts {
+    int severity,healthy;
+    public int Check(Sample s,Options o){
+        if(s==null){healthy=0;return 0;}
+        if(s.Charging || s.Percent>o.Low+5){
+            if(++healthy>=2)severity=0;
+            return 0;
+        }
+        healthy=0;
+        int band=s.Percent<=o.Critical?2:s.Percent<=o.Low?1:0;
+        if(band<=severity)return 0;
+        return severity=band;
+    }
+}
+sealed class Device {
+    public Endpoint Port;
+    public DateTime Success,Attempt,Next;
+    public int Failures;
+    public Sample Last;
+    public string Error="";
+    public bool Busy,Present,Blocked,Suspect;
+    public int Generation;
+    public Alerts Alerts=new Alerts();
+    public bool Live(DateTime now,Options o){return Present&&!Blocked&&Error==""&&Last!=null&&(now-Success).TotalSeconds<o.Period*2+3;}
+    public string Quality(DateTime now,Options o){
+        if(!Port.Allowed)return "Unsupported";
+        if(Last==null||(now-Success).TotalMinutes>=10)return "Unavailable";
+        if(Live(now,o))return "Live";
+        return !Present||Blocked||Failures>=2||(now-Success).TotalSeconds>=2*o.Period?"Stale":"Cached";
+    }
+    public int Apply(Sample s,DateTime now,Options o,string reason){
+        if(s!=null){
+            Last=s;Success=now;Failures=0;Error="";Next=now.AddSeconds(o.Period);
+        }else{
+            Error=reason;Failures=Math.Min(30,Failures+1);
+            Next=now.AddSeconds(Math.Max(o.Period,30<<Math.Min(2,Failures-1)));
+        }
+        return Alerts.Check(s,o);
+    }
+    public void Invalidate(){
+        Generation++;Error="Changed";Next=DateTime.MinValue;Failures=0;
+    }
+}
+sealed class Engine {
+    public readonly Dictionary<string,Device> All=new Dictionary<string,Device>();
+    public Options Opt;
+    public ITransport Transport=new Hid();
+    public Func<List<Endpoint>> Discover=Hid.Find;
+    public Func<DateTime> Clock=()=>DateTime.UtcNow;
+    public Action<Device,int> Changed=(d,n)=>{};
+    public Action<string> Log=s=>{};
+    public bool Paused,Scanning;
+    public string Problem="";
+    public readonly CancellationTokenSource Stop=new CancellationTokenSource();
+    DateTime scan;
+    int revision;
+    public void Refresh(bool topology=false){
+        if(topology){revision++;foreach(var d in All.Values)d.Invalidate();}
+        else foreach(var d in All.Values)if(!d.Busy)d.Next=DateTime.MinValue;
+        scan=DateTime.MinValue;
+    }
+    public void Pause(bool value){Paused=value;Refresh(true);}
+    // Continuations run on the WinForms context. Only the native calls use pool threads.
+    public async void Tick(){
+        if(Scanning||Paused||Stop.IsCancellationRequested)return;
+        if(Clock()>=scan){
+            Scanning=true;
+            int start=revision;
+            try{
+                var ports=await Task.Run(Discover);
+                if(start!=revision||Stop.IsCancellationRequested)return;
+                bool usb=ports.Any(e=>e.Usb);
+                foreach(var e in ports)if(!All.ContainsKey(e.Id))All[e.Id]=new Device{Port=e};
+                foreach(var d in All.Values){
+                    bool here=ports.Any(e=>e.Id==d.Port.Id);
+                    bool block=usb&&!d.Port.Usb;
+                    if(here!=d.Present||block!=d.Blocked){
+                        d.Present=here;d.Blocked=block;d.Invalidate();
+                        Log((d.Port.Usb?"USB":"RF")+" present="+here+" blocked="+block);
+                        Changed(d,0);
+                    }
+                }
+                Problem="";scan=Clock().AddSeconds(12);
+            }catch(Exception x){Problem=x.Message;Log(Problem);scan=Clock().AddSeconds(10);return;}
+            finally{Scanning=false;}
+        }
+        if(Problem!="")return;
+        foreach(var d in All.Values)
+            if(d.Present&&!d.Blocked&&d.Port.Allowed&&!d.Busy&&Clock()>=d.Next)Read(d);
+    }
+    public static bool Contradiction(IEnumerable<Device> devices,DateTime now){
+        return devices.Any(r=>!r.Port.Usb&&r.Last!=null&&r.Last.Percent<90&&(now-r.Success).TotalMinutes<10);
+    }
+    async void Read(Device d){
+        d.Busy=true;d.Attempt=Clock();
+        var t=Stopwatch.StartNew();
+        int generation=d.Generation;
+        Sample s=null;string reason="No reply";
+        try{s=await Task.Run(()=>Transport.Query(d.Port,Stop.Token));}
+        catch(Exception ex){reason=ex.Message;}
+        finally{d.Busy=false;}
+        if(Stop.IsCancellationRequested||generation!=d.Generation)return;
+        var now=Clock();
+        if(d.Port.Usb&&s!=null){
+            d.Suspect=s.Percent==100&&(d.Suspect||Contradiction(All.Values,now));
+            if(d.Suspect){s=null;reason="USB 100% ?";}
+        }
+        int alert=d.Apply(s,now,Opt,reason);
+        Log((d.Port.Usb?"USB":"RF")+" HID "+(s==null?reason:s.Percent+"% flag="+s.Charging)+" "+t.ElapsedMilliseconds+"ms errors="+d.Failures+" next="+d.Next.ToString("o"));
+        Changed(d,alert);
+    }
+}
