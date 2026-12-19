@@ -115,10 +115,17 @@ class Tests {
         Until(()=>monitor.All.Count==2&&monitor.All["U"].Suspect);
         var usb=monitor.All["U"];
         Check(rf.Blocked&&rf.Success==before&&usb.Last==null&&usb.Success==DateTime.MinValue,"reject USB jump");
-        now=now.AddSeconds(31);monitor.Tick();Until(()=>usb.Live(now,o));
+        Check(usb.IsCharging(now,o)&&usb.Failures==0&&usb.Next==now.AddSeconds(5),"charging survives jump");
+        Check(!usb.IsCharging(now.AddMinutes(2),o),"flag expires");
+        now=now.AddSeconds(5);monitor.Tick();Until(()=>usb.Live(now,o));
         Check(usb.Last.Percent==70&&usb.Last.Charging&&wire.RfCalls==1,"wired precedence");
+        var usbTime=usb.Success;
+        usb.FlagOnly(new Sample{Percent=100,Charging=true},now.AddSeconds(1),o);
+        Check(usb.Last.Percent==70&&usb.Success==usbTime&&!usb.Live(now,o),"preserve wired level age");
+        Check(!monitor.FullPlausible(usb,now.AddSeconds(1)),"repetition cannot confirm");
         connected=false;now=now.AddSeconds(1);monitor.Refresh(true);monitor.Tick();
         Until(()=>rf.Failures==1);
+        Check(usb.Charging==null&&!usb.Suspect,"clear unplugged flag");
         Check(!usb.Live(now,o)&&!rf.Live(now,o)&&rf.Next==now.AddSeconds(4),"handoff retry");
         now=now.AddSeconds(4);monitor.Tick();Until(()=>rf.Live(now,o));
         Check(rf.Last.Percent==68&&!rf.Last.Charging&&rf.Success>before,"automatic return");
@@ -129,6 +136,33 @@ class Tests {
         Until(()=>rf.Live(now,o));
         Check(wire.RfCalls==4,"receiver reconnect");
         monitor.Stop.Cancel();
+        var full=new Device{Port=cable,Present=true};
+        full.Apply(P(98),now,o,"");
+        Check(monitor.FullPlausible(full,now),"corroborated full");
+        Check(!monitor.FullPlausible(full,now.AddMinutes(12)),"expired full");
+        full.FlagOnly(new Sample{Percent=100,Charging=true},now,o);
+        full.Apply(null,now.AddSeconds(1),o,"Timeout");
+        Check(!full.IsCharging(now.AddSeconds(1),o)&&full.Failures==1,"failure clears lightning");
+        var ble=new Device{Port=new Endpoint{Ble=true},Present=true};
+        ble.Apply(P(60),now,o,"");
+        Check(ble.Quality(now,o)=="Live"&&ble.Charging==null,"BLE level without charge");
+        var idle=new Device{Port=a,Present=true};
+        idle.Apply(P(40),now,o,"");var original=idle.Success;
+        foreach(int delay in new[]{30,60,120,120}){
+            now=now.AddSeconds(30);
+            Check(idle.Apply(null,now,o,"Timeout")==0&&idle.Next==now.AddSeconds(delay),"finite backoff");
+        }
+        Check(idle.Success==original&&!idle.Live(now,o),"sleep does not refresh cache");
+        now=now.AddHours(2);
+        Check(idle.Quality(now,o)=="Unavailable","suspend beyond TTL");
+        idle.Invalidate();Check(idle.Next<=now,"resume priority");
+        Check(idle.Apply(P(4),now,o,"")==2&&idle.Failures==0,"wake low");
+        Check(idle.Apply(P(4),now.AddSeconds(30),o,"")==0,"wake dedupe");
+        var game=new Options{Game=true};
+        Check(game.Period==120,"game finite");
+        var lowUsb=new Device{Port=cable,Present=true};
+        lowUsb.Apply(P(4),now,o,"");lowUsb.FlagOnly(new Sample{Percent=100,Charging=true},now,o);
+        Check(lowUsb.Apply(P(4),now.AddSeconds(30),o,"")==0,"unconfirmed charge cannot rearm");
         Console.WriteLine("PASS: "+count);
     }
 }

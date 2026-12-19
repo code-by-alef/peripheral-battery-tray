@@ -42,19 +42,36 @@ sealed class Device {
     public DateTime Success,Attempt,Next;
     public int Failures;
     public Sample Last;
+    public bool? Charging;
+    public DateTime FlagAt;
+    public bool CheckInsertion;
+    public bool IsCharging(DateTime now,Options o){
+        return Present&&!Blocked&&Charging==true&&(now-FlagAt).TotalSeconds<o.Period*2+3;
+    }
+    public bool Recent(DateTime now){
+        return Last!=null&&now>=Success&&(now-Success).TotalMinutes<10;
+    }
+    public void FlagOnly(Sample report,DateTime now,Options o){
+        Suspect=true;Charging=report.Charging;FlagAt=now;
+        Error="USB 100% ?";Failures=0;Next=now.AddSeconds(o.Period);
+        Alerts.Check(null,o);
+    }
     public string Error="";
     public bool Busy,Present,Blocked,Suspect,ReturningToRadio;
     public int Generation;
     public Alerts Alerts=new Alerts();
     public bool Live(DateTime now,Options o){return Present&&!Blocked&&Error==""&&Last!=null&&(now-Success).TotalSeconds<o.Period*2+3;}
     public string Quality(DateTime now,Options o){
-        if(!Port.Allowed)return "Unsupported";
-        if(Last==null||(now-Success).TotalMinutes>=10)return "Unavailable";
+        if(!Port.Supported)return "Unsupported";
+        if(!Recent(now))return "Unavailable";
         if(Live(now,o))return "Live";
         return !Present||Blocked||Failures>=2||(now-Success).TotalSeconds>=2*o.Period?"Stale":"Cached";
     }
     public int Apply(Sample s,DateTime now,Options o,string reason){
+        Suspect=false;
+        Charging=s==null||Port.Ble?(bool?)null:s.Charging;
         if(s!=null){
+            FlagAt=now;
             Last=s;Success=now;Failures=0;Error="";Next=now.AddSeconds(o.Period);
         }else{
             Error=reason;Failures=Math.Min(30,Failures+1);
@@ -63,6 +80,7 @@ sealed class Device {
         return Alerts.Check(s,o);
     }
     public void Invalidate(){
+        Charging=null;Suspect=false;
         Generation++;Error="Changed";Next=DateTime.MinValue;Failures=0;
     }
 }
@@ -103,6 +121,8 @@ sealed class Engine {
                     bool block=usb&&!d.Port.Usb&&!d.Port.Ble;
                     if(here!=d.Present||block!=d.Blocked){
                         d.ReturningToRadio=here&&!block&&!d.Port.Usb&&!d.Port.Ble&&(d.Blocked||!d.Present&&d.Last!=null);
+                        d.CheckInsertion=here&&d.Port.Usb&&!d.Present;
+                        if(d.CheckInsertion){d.Last=null;d.Success=default(DateTime);}
                         d.Present=here;d.Blocked=block;d.Invalidate();
                         Log((d.Port.Ble?"BLE":d.Port.Usb?"USB":"RF")+" present="+here+" blocked="+block);
                         Changed(d,0);
@@ -117,7 +137,14 @@ sealed class Engine {
             if(d.Present&&!d.Blocked&&d.Port.Supported&&!d.Busy&&Clock()>=d.Next)Read(d);
     }
     public static bool Contradiction(IEnumerable<Device> devices,DateTime now){
-        return devices.Any(r=>!r.Port.Ble&&!r.Port.Usb&&r.Last!=null&&r.Last.Percent<90&&(now-r.Success).TotalMinutes<10);
+        return devices.Any(r=>!r.Port.Ble&&!r.Port.Usb&&r.Recent(now)&&r.Last.Percent<98);
+    }
+    // Never accept an isolated USB 100. Repeating a suspect report is not corroboration.
+    public bool FullPlausible(Device usb,DateTime now){
+        if(usb.Recent(now))return usb.Last.Percent>=98;
+        var receivers=All.Values.Where(r=>r.Present&&!r.Port.Ble&&!r.Port.Usb).ToList();
+        return receivers.Count==1&&All.Values.Count(p=>p.Port.Usb&&p.Present)==1&&
+            receivers[0].Recent(now)&&!Contradiction(receivers,now);
     }
     async void Read(Device d){
         d.Busy=true;d.Attempt=Clock();
@@ -129,17 +156,15 @@ sealed class Engine {
         finally{d.Busy=false;}
         if(Stop.IsCancellationRequested||generation!=d.Generation)return;
         var now=Clock();
-        if(d.Port.Usb&&s!=null){
-            // This firmware can report 100 immediately on cable insertion.
-            bool corroborated=All.Values.Any(r=>!r.Port.Usb&&!r.Port.Ble&&r.Last!=null&&r.Last.Percent>=90&&(now-r.Success).TotalMinutes<10)
-                || d.Last!=null&&d.Last.Percent>=90&&(now-d.Success).TotalMinutes<10;
-            d.Suspect=s.Percent==100&&(Contradiction(All.Values,now)||!corroborated);
-            if(d.Suspect){Log("USB HID unconfirmed 100% flag="+s.Charging);s=null;reason="USB 100% ?";}
-        }
-        int alert=d.Apply(s,now,Opt,reason);
+        int alert=0;
+        if(d.Port.Usb&&s!=null&&s.Percent==100&&!FullPlausible(d,now)){
+            d.FlagOnly(s,now,Opt);
+        }else alert=d.Apply(s,now,Opt,reason);
+        if(d.CheckInsertion&&!Opt.Game)d.Next=now.AddSeconds(5);
+        d.CheckInsertion=false;
         if(d.ReturningToRadio&&s==null)d.Next=now.AddSeconds(4);
         d.ReturningToRadio=false;
-        Log((d.Port.Ble?"BLE GATT ":d.Port.Usb?"USB HID ":"RF HID ")+(s==null?reason:s.Percent+"% flag="+s.Charging)+" "+t.ElapsedMilliseconds+"ms errors="+d.Failures+" next="+d.Next.ToString("o"));
+        Log((d.Port.Ble?"BLE GATT ":d.Port.Usb?"USB HID ":"RF HID ")+(s==null?reason:(d.Suspect?"unconfirmed ":"")+s.Percent+"% flag="+s.Charging)+" "+t.ElapsedMilliseconds+"ms errors="+d.Failures+" next="+d.Next.ToString("o"));
         Changed(d,alert);
     }
 }

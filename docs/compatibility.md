@@ -1,4 +1,4 @@
-# Compatibility • v0.1.0 preview
+# Compatibility • v0.2.0 preview
 
 | Device | Connection and protocol | Firmware / host | Evidence and status |
 |---|---|---|---|

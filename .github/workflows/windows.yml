@@ -1,7 +1,7 @@
 name: Windows x64
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/v0.2.0-rs7']
     tags: ['v*']
   pull_request:
 permissions:
@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
       - name: Compile, test and package
@@ -24,13 +24,13 @@ jobs:
           if ($p.ExitCode) { throw 'Compiler setup failed' }
           ./package.ps1
           ./tests/installer.ps1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: windows-x64
           path: dist/
           if-no-files-found: error
   draft:
-    if: github.ref == 'refs/tags/v0.1.0' && github.event_name == 'push'
+    if: github.ref == 'refs/tags/v0.2.0' && github.event_name == 'push'
     needs: build
     runs-on: windows-2025
     permissions:
@@ -45,4 +45,4 @@ jobs:
           gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY -n windows-x64 -D dist
           if ($LASTEXITCODE) { throw 'Download failed' }
           $assets = (Get-ChildItem dist -File).FullName
-          gh release create v0.1.0 @assets --verify-tag --repo $env:GITHUB_REPOSITORY --draft --prerelease --title 'Peripheral Battery Tray v0.1.0' --generate-notes
+          gh release create v0.2.0 @assets --verify-tag --repo $env:GITHUB_REPOSITORY --draft --prerelease --title 'Peripheral Battery Tray v0.2.0' --generate-notes

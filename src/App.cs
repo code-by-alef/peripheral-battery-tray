@@ -8,8 +8,8 @@ using Microsoft.Win32;
 using System.Threading;
 using System.Diagnostics;
 using System.Reflection;
-[assembly:AssemblyVersion("0.1.0.0")]
-[assembly:AssemblyFileVersion("0.1.0.0")]
+[assembly:AssemblyVersion("0.2.0.0")]
+[assembly:AssemblyFileVersion("0.2.0.0")]
 [assembly:AssemblyProduct("Peripheral Battery Tray")]
 [assembly:AssemblyTitle("Peripheral Battery Tray")]
 partial class Tray : Form {
@@ -41,6 +41,7 @@ partial class Tray : Form {
     }
     string NameOf(Device d){
         string name;
+        if(d.Port.Usb&&!O.Names.ContainsKey(d.Port.Id))return "YJX USB";
         return O.Names.TryGetValue(d.Port.Id,out name)?name:(d.Port.Ble?"BLE · ":"YJX · ")+d.Port.Id.Substring(0,4);
     }
     string Detail(Device d){
@@ -49,7 +50,7 @@ partial class Tray : Form {
         string quality=d.Quality(now,O);
         string state=engine.Paused?L("Pausado","Paused"):!d.Present?L("Ausente","Absent"):d.Blocked?L("RF suspenso","RF held"):
             live?(d.Port.Ble?L("Carga desconhecida","Charge unknown"):d.Last.Charging?L("Carregando","Charging"):d.Port.Usb?L("Cabo • carga incerta","USB • charge unknown"):L("Na bateria","On battery")):
-            d.Error=="USB 100% ?"?L("100% não confirmado","100% unconfirmed"):quality=="Unsupported"?L("Sem suporte","Unsupported"):L("Sem leitura atual","No fresh data");
+            d.Suspect&&d.IsCharging(now,O)?L("Carregando · nível incerto","Charging · level unknown"):d.Suspect?L("100% não confirmado","100% unconfirmed"):quality=="Unsupported"?L("Sem suporte","Unsupported"):L("Sem leitura atual","No fresh data");
         return (d.Port.Ble?"BLE":d.Port.Usb?"USB-C":"2.4 GHz")+" · "+state+(d.Last==null?"":" · "+(int)Math.Max(0,(now-d.Success).TotalSeconds)+"s");
     }
     string Level(Device d){
@@ -62,14 +63,14 @@ partial class Tray : Form {
         string hint=d==null?L("Sem dispositivo compatível","No compatible device"):NameOf(d)+" "+Level(d)+"\n"+Detail(d);
         hint=hint.Substring(0,Math.Min(63,hint.Length));
         if(tray.Text!=hint)tray.Text=hint;
-        bool charge=live&&d.Last.Charging;
+        bool charge=d!=null&&!engine.Paused&&d.IsCharging(DateTime.UtcNow,O);
         int size=Math.Max(16,GetSystemMetrics(49));
         string key=number+charge+size+":"+O.Low;
         if(key==lastIcon)return;
         lastIcon=key;
         using(var b=new Bitmap(size,size))
         using(var g=Graphics.FromImage(b)){
-            g.Clear(!live?Color.Silver:d.Last.Percent<=O.Low?Color.Salmon:d.Last.Percent<=Math.Max(20,O.Low)?Color.Gold:Color.FromArgb(87,230,179));
+            g.Clear(!live?Color.Silver:d.Last.Percent<=O.Low?Color.Salmon:d.Last.Percent<=Math.Max(20,O.Low)?Color.Gold:Color.FromArgb(197,173,255));
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             using(var f=new Font("Segoe UI",size*(number.Length==3?.53f:.78f),FontStyle.Bold,GraphicsUnit.Pixel))
             using(var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
@@ -106,7 +107,7 @@ partial class Tray : Form {
     void Quit(){
         quitting=true;ticker.Stop();engine.Stop.Cancel();Log("exit");
         SystemEvents.PowerModeChanged-=Wake;SystemEvents.SessionSwitch-=Wake;
-        tray.Visible=false;var icon=tray.Icon;tray.Dispose();if(icon!=null)icon.Dispose();
+        hints.Dispose();tray.Visible=false;var icon=tray.Icon;tray.Dispose();if(icon!=null)icon.Dispose();
         Application.ExitThread();
     }
     Tray(){
@@ -114,12 +115,13 @@ partial class Tray : Form {
         ShowInTaskbar=false;Text=Title;
         Setup();
         var h=Handle;
+        Draggable(this);
         engine.Changed=(d,n)=>{if(n>0)Notify(NameOf(d),d.Last.Percent,n==2);PaintTray();if(Visible)Render();};
         tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left){if(Visible)Hide();else OpenPanel();}};
         PaintTray();tray.Visible=true;
         SystemEvents.PowerModeChanged+=Wake;SystemEvents.SessionSwitch+=Wake;
         ticker.Tick+=(s,e)=>Pulse();ticker.Start();
-        Log("start 0.1.0");Shown+=(s,e)=>Log("panel open");VisibleChanged+=(s,e)=>Log("visible="+Visible);
+        Log("start 0.2.0");Shown+=(s,e)=>Log("panel open");VisibleChanged+=(s,e)=>Log("visible="+Visible);
     }
     [STAThread] static void Main(string[] args){
         bool first;

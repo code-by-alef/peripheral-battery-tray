@@ -9,26 +9,39 @@ partial class Tray {
         OpenPanel();
         var d=Primary();
         if(d==null||d.Last==null&&!d.Suspect)throw new Exception("Expected live hardware");
-        foreach(var port in engine.All.Values)O.Names[port.Port.Id]="Smailwolf RS7";
-        layout=null;Render();
-        using(var b=new Bitmap(Width,Height)){
-            DrawToBitmap(b,new Rectangle(Point.Empty,Size));
-            b.Save(Path.GetFullPath(@"build\panel.png"),ImageFormat.Png);
-        }
-        // Simulation is opt-in during hardware acceptance.
-        if(Environment.GetEnvironmentVariable("PBT_SIMULATE")=="yes")Simulate();
-        await System.Threading.Tasks.Task.Delay(310000);
-        if(Primary()!=null&&Primary().Live(DateTime.UtcNow,O)){
-            using(var shot=new Bitmap(Width,Height)){
-                DrawToBitmap(shot,new Rectangle(Point.Empty,Size));
-                shot.Save(Path.GetFullPath(@"build\wireless.png"),ImageFormat.Png);
+        SavePanelSnapshot("wireless");
+        var then=d.Success;
+        Wake(this,EventArgs.Empty);
+        await System.Threading.Tasks.Task.Delay(4000);
+        Log("simulated resume fresh="+(d.Success>then));
+        bool wired=false;
+        for(int i=0;i<300;i++){
+            await System.Threading.Tasks.Task.Delay(1000);
+            var current=Primary();
+            if(current==null)continue;
+            if(current.Port.Usb){
+                wired=true;
+                if(current.Suspect)SavePanelSnapshot("unconfirmed");
+                else if(current.Live(DateTime.UtcNow,O))SavePanelSnapshot("charging");
+            }else if(wired&&current.Live(DateTime.UtcNow,O)){
+                SavePanelSnapshot("returned");break;
             }
+            if(File.Exists(@"build\end-smoke.tmp"))break;
         }
         Hide();Toggle();
         if(!engine.Paused)throw new Exception("pause");
         Toggle();await System.Threading.Tasks.Task.Delay(2500);
         UpdateNow();await System.Threading.Tasks.Task.Delay(2500);
         Log("smoke pause resume refresh "+Primary().Quality(DateTime.UtcNow,O));Quit();
+    }
+    void SavePanelSnapshot(string id){
+        var path=Path.GetFullPath(@"build\rs7-"+id+".png");
+        if(File.Exists(path))return;
+        Render();
+        using(var shot=new Bitmap(Width,Height)){
+            DrawToBitmap(shot,new Rectangle(Point.Empty,Size));
+            shot.Save(path,ImageFormat.Png);
+        }
     }
     [STAThread]public static void RunSmoke(){
         bool first;
