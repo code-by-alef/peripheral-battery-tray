@@ -129,6 +129,7 @@ partial class Tray : Form {
             using(var app=new Tray()){
                 app.Pulse();
                 if(args.Contains("--panel"))app.OpenPanel();
+                if(args.Contains("--test-critical"))app.Notify(app.L("SIMULAÇÃO","SIMULATION"),5,true);
                 Application.Run();
                 if(!app.quitting)app.Quit();
             }

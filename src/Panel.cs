@@ -162,7 +162,7 @@ partial class Tray {
     }
     async void Simulate(){
         var title=L("SIMULAÇÃO","SIMULATION");Notify(title,10,false);
-        await System.Threading.Tasks.Task.Delay(9000);if(!quitting)Notify(title,5,true);
+        await System.Threading.Tasks.Task.Delay(18000);if(!quitting)Notify(title,5,true);
     }
     void Diagnostics(){
         using(var f=Dialog(L("Diagnóstico","Diagnostics"),424)){
