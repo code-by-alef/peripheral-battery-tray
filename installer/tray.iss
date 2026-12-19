@@ -1,7 +1,7 @@
 [Setup]
 AppId=PeripheralBatteryTray
 AppName=Peripheral Battery Tray
-AppVersion=0.2.0
+AppVersion=0.3.0
 AppPublisher=code-by-alef
 AppPublisherURL=https://github.com/code-by-alef/peripheral-battery-tray
 DefaultDirName={localappdata}\Programs\PeripheralBatteryTray
@@ -11,7 +11,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\dist
 OutputBaseFilename=PeripheralBatteryTray-Setup-x64
-VersionInfoVersion=0.2.0.0
+VersionInfoVersion=0.3.0.0
+SetupIconFile=..\assets\PeripheralBatteryTray.ico
 Compression=lzma2
 WizardStyle=modern
 DisableProgramGroupPage=yes
@@ -32,8 +33,9 @@ Name: "auto"; Description: "{cm:Start}"; Flags: unchecked
 Source: "..\build\PeripheralBatteryTray.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"
 Source: "..\THIRD_PARTY_NOTICES"; DestDir: "{app}"
+Source: "..\assets\PeripheralBatteryTray.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{userprograms}\Peripheral Battery Tray"; Filename: "{app}\PeripheralBatteryTray.exe"
+Name: "{userprograms}\Peripheral Battery Tray"; Filename: "{app}\PeripheralBatteryTray.exe"; IconFilename: "{app}\PeripheralBatteryTray.ico"; IconIndex: 0
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PeripheralBatteryTray"; ValueData: """{app}\PeripheralBatteryTray.exe"""; Tasks: auto
 [Run]

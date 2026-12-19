@@ -8,8 +8,8 @@ using Microsoft.Win32;
 using System.Threading;
 using System.Diagnostics;
 using System.Reflection;
-[assembly:AssemblyVersion("0.2.0.0")]
-[assembly:AssemblyFileVersion("0.2.0.0")]
+[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyFileVersion("0.3.0.0")]
 [assembly:AssemblyProduct("Peripheral Battery Tray")]
 [assembly:AssemblyTitle("Peripheral Battery Tray")]
 partial class Tray : Form {
@@ -113,6 +113,7 @@ partial class Tray : Form {
     Tray(){
         Directory.CreateDirectory(Root);engine.Transport=new Providers();engine.Opt=Options.Read(Settings);engine.Log=Log;
         ShowInTaskbar=false;Text=Title;
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Setup();
         var h=Handle;
         Draggable(this);
@@ -121,7 +122,7 @@ partial class Tray : Form {
         PaintTray();tray.Visible=true;
         SystemEvents.PowerModeChanged+=Wake;SystemEvents.SessionSwitch+=Wake;
         ticker.Tick+=(s,e)=>Pulse();ticker.Start();
-        Log("start 0.2.0");Shown+=(s,e)=>Log("panel open");VisibleChanged+=(s,e)=>Log("visible="+Visible);
+        Log("start 0.3.0");Shown+=(s,e)=>Log("panel open");VisibleChanged+=(s,e)=>Log("visible="+Visible);
     }
     [STAThread] static void Main(string[] args){
         bool first;

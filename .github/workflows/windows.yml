@@ -1,7 +1,7 @@
 name: Windows x64
 on:
   push:
-    branches: [main, 'codex/v0.2.0-rs7']
+    branches: [main, 'codex/v0.3.0-rs7-icon']
     tags: ['v*']
   pull_request:
 permissions:
@@ -30,7 +30,7 @@ jobs:
           path: dist/
           if-no-files-found: error
   draft:
-    if: github.ref == 'refs/tags/v0.2.0' && github.event_name == 'push'
+    if: github.ref == 'refs/tags/v0.3.0' && github.event_name == 'push'
     needs: build
     runs-on: windows-2025
     permissions:
@@ -45,4 +45,4 @@ jobs:
           gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY -n windows-x64 -D dist
           if ($LASTEXITCODE) { throw 'Download failed' }
           $assets = (Get-ChildItem dist -File).FullName
-          gh release create v0.2.0 @assets --verify-tag --repo $env:GITHUB_REPOSITORY --draft --prerelease --title 'Peripheral Battery Tray v0.2.0' --generate-notes
+          gh release create v0.3.0 @assets --verify-tag --repo $env:GITHUB_REPOSITORY --draft --prerelease --title 'Peripheral Battery Tray v0.3.0' --generate-notes
