@@ -3,7 +3,7 @@ Set-Location "$PSScriptRoot\.."
 $test=Join-Path $PWD build\install-test
 $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $shortcut="$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Peripheral Battery Tray.lnk"
-function ReadStartup { (Get-ItemProperty $key).PeripheralBatteryTray }
+function ReadStartup { if(Test-Path $key){ (Get-ItemProperty $key).PeripheralBatteryTray } }
 if((Test-Path $test) -or (Test-Path $shortcut) -or (ReadStartup) -or (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PeripheralBatteryTray_is1')){throw 'Existing setup'}
 foreach($iteration in 1,2){
  $p=Start-Process dist\PeripheralBatteryTray-Setup-x64.exe -ArgumentList "/VERYSILENT /NORESTART /TASKS=auto /DIR=""$test""" -Wait -PassThru -WindowStyle Hidden
