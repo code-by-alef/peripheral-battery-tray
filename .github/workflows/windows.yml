@@ -1,0 +1,48 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Compile, test and package
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          Invoke-WebRequest $url -OutFile inno.exe
+          if ((Get-FileHash inno.exe).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') { throw 'Installer digest mismatch' }
+          $p = Start-Process .\inno.exe -ArgumentList "/CURRENTUSER /VERYSILENT /NORESTART /NOICONS /DIR=""$PWD\build\iscc""" -Wait -PassThru -WindowStyle Hidden
+          if ($p.ExitCode) { throw 'Compiler setup failed' }
+          ./package.ps1
+          ./tests/installer.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-x64
+          path: dist/
+          if-no-files-found: error
+  draft:
+    if: github.ref == 'refs/tags/v0.1.0' && github.event_name == 'push'
+    needs: build
+    runs-on: windows-2025
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Stage pre-release from tested artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh run download $env:GITHUB_RUN_ID --repo $env:GITHUB_REPOSITORY -n windows-x64 -D dist
+          if ($LASTEXITCODE) { throw 'Download failed' }
+          $assets = (Get-ChildItem dist -File).FullName
+          gh release create v0.1.0 @assets --verify-tag --repo $env:GITHUB_REPOSITORY --draft --prerelease --title 'Peripheral Battery Tray v0.1.0' --generate-notes

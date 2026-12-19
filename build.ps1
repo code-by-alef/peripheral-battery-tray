@@ -10,3 +10,6 @@ Compile PeripheralBatteryTray @('src\*.cs') winexe
 Compile Tests @('src\Hid.cs','src\Core.cs','tests\Tests.cs')
 & .\build\Tests.exe
 if($LASTEXITCODE){throw 'Tests failed'}
+if($env:PBT_HARDWARE_BUILD -eq 'yes'){
+ Compile HardwareSmoke @('src\*.cs','tests\PanelSmoke.cs','/main:HardwareSmoke') winexe
+}
